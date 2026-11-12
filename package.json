@@ -1,0 +1,27 @@
+{
+  "name": "agentic-framework",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agentic Playwright + TypeScript test framework for the Toolshop app (practicesoftwaretesting.com)",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --project=ui",
+    "test:api": "playwright test --project=api",
+    "test:generated": "playwright test tests/generated",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "24.19.2",
+    "dotenv": "18.0.10",
+    "eslint": "10.14.0",
+    "eslint-plugin-playwright": "2.12.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-approved-tests.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Checking approved-test protection"
+          }
+        ]
+      }
+    ]
+  }
+}

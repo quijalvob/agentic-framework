@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Secrets and saved login state
+.env
+.env.*
+.auth/
+
+# Playwright output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
