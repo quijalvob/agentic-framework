@@ -83,7 +83,31 @@ Playwright picks the project from the **filename**, the same way in every folder
 
 ## 7. Configuration and environment
 
-- `.env` is never committed. `.env.example` lists the keys: `BASE_URL`, `API_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CUSTOMER_EMAIL`, `CUSTOMER_PASSWORD`.
+- Settings live in `.env` at the project root. It is never committed, so on a new machine create it yourself with these keys:
+
+  | Key | Required | Default / value |
+  |---|---|---|
+  | `BASE_URL` | No | `https://practicesoftwaretesting.com` |
+  | `API_URL` | No | `https://api.practicesoftwaretesting.com` |
+  | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Yes | The public demo admin account (see the Toolshop README, "Default accounts") |
+  | `CUSTOMER_EMAIL`, `CUSTOMER_PASSWORD` | Yes | A public demo customer account (same source) |
+
+- If a required key is missing, `utils/env.ts` fails with a message naming the key.
+- Claude and its agents can't see secrets. The hook `.claude/hooks/guard-secrets.mjs` blocks them from:
+  - reading `.env`, `.auth/` or key files
+  - printing secret environment variables
+  - writing any password or token from `.env`, or any real-looking credential, into a file or command
+
+  In test cases and reports, describe credentials ("valid admin password from `.env`"). Never quote them. Fake values for negative tests (such as `wrongpass1`) are fine.
+- Never change a shared demo account's password, email or profile, from tests or while exploring with the browser.
+
+## 7a. Playwright browser for agents (MCP)
+
+- The Playwright browser (`mcp__playwright__*` tools) is defined in `.mcp.json`. `test-analyst`, `test-architect` and `test-automation-engineer` use it; the main session delegates instead of using it.
+- The browser is installed Google Chrome, headless, with a fresh profile each time. It can only reach `practicesoftwaretesting.com` and `api.practicesoftwaretesting.com`. Screenshots go to `test-results/mcp/` (git-ignored).
+- The `@playwright/mcp` version is pinned in `package.json`; `.mcp.json` runs that installed copy. To upgrade it, change the version there and run `npm install`.
+- Claude Code asks once per machine to approve the project's MCP servers. Approve `playwright`.
+- Confirm every locator in the live page before writing it. Never guess.
 - Trace, video and screenshots are kept on failure only. Retries are CI only.
 - Checks to run before handing off:
 

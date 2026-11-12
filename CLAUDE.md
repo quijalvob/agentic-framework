@@ -54,7 +54,13 @@ Subagents start with no conversation history, so whatever you leave out, they wo
 ## First-time setup
 
 If `package.json`, `playwright.config.ts` or `docs/conventions.md` is missing, the framework hasn't been bootstrapped yet.
-Run `test-architect` to set it up (dependencies, config with `setup`/`ui`/`api` projects, base fixtures, `.env.example`, ESLint, `docs/conventions.md`) before any test is automated.
+Run `test-architect` to set it up (dependencies, config with `setup`/`ui`/`api` projects, base fixtures, ESLint, `docs/conventions.md`) before any test is automated.
+
+On a new machine: run `npm ci`, then create `.env` in the project root with the keys listed in `docs/conventions.md` (section 7). `.env` is never committed.
+
+## Browser access for agents
+
+A Playwright browser (`mcp__playwright__*`) is defined in `.mcp.json`. It uses the installed Google Chrome and can only reach the Toolshop site and API. `test-analyst`, `test-architect` and `test-automation-engineer` use it. `test-reviewer` doesn't need it. The main session can see these tools too, but **don't use them**. If a question needs the live page, delegate it to one of those agents.
 
 ## Project layout
 

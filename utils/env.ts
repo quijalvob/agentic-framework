@@ -20,7 +20,9 @@ export const env = {
 export function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
-    throw new Error(`Missing required environment variable ${name}. Copy .env.example to .env and fill it in.`);
+    throw new Error(
+      `Missing required environment variable ${name}. Add it to the .env file in the project root (see docs/conventions.md, section 7).`,
+    );
   }
   return value;
 }

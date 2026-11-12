@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "node_modules/@playwright/mcp/cli.js",
+        "--browser",
+        "chrome",
+        "--headless",
+        "--isolated",
+        "--allowed-origins",
+        "https://practicesoftwaretesting.com;https://api.practicesoftwaretesting.com",
+        "--output-dir",
+        "test-results/mcp"
+      ]
+    }
+  }
+}

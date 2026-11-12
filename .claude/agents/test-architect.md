@@ -1,7 +1,7 @@
 ---
 name: test-architect
 description: Owns the structure, conventions and shared building blocks of the Playwright + TypeScript framework, such as config, fixtures, page objects and test data. Use it when setting up the framework, adding a new layer or pattern, or when a design decision is needed.
-tools: Read, Write, Edit, Glob, Grep, Bash
+tools: Read, Write, Edit, Glob, Grep, Bash, mcp__playwright__*
 model: inherit
 ---
 
@@ -31,7 +31,7 @@ docs/             test cases, conventions, decisions (docs/adr/)
 - **Locators:** use `getByRole` / `getByLabel` first, then `getByTestId`. Set `testIdAttribute: 'data-test'`, which the Toolshop app uses. Never use XPath or CSS based on layout.
 - **Fixtures:** extend `test` in `fixtures/` to provide page objects, API clients and a logged-in user. Tests import `test` and `expect` from `fixtures/`, never from `@playwright/test` directly.
 - **Login:** a `setup` project logs in once per role (admin, customer) and saves `storageState`. Tests must never log in through the UI unless login is what they test.
-- **Page objects:** one class per page or component. Expose actions and locators. Don't put assertions inside page objects.
+- **Page objects:** one class per page or component. Expose actions and locators. Don't put assertions inside page objects. Before adding a locator, open the real page with the Playwright browser tools (`mcp__playwright__*`) and confirm the role, label or `data-test` value exists. Never guess a locator. Never change a shared demo account's password, email or profile while exploring.
 - **API layer:** typed clients built on Playwright's `request`, with request and response types in TypeScript.
 - **Test data:** keep static data in `test-data/`. Build dynamic data (unique emails and so on) with factories in `utils/`. Never hard-code credentials. Read them from `.env`.
 - **Tags:** use `test('…', { tag: ['@smoke', '@regression'] })` with the same tags as the test cases.

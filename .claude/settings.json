@@ -11,6 +11,17 @@
             "statusMessage": "Checking approved-test protection"
           }
         ]
+      },
+      {
+        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|Grep|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-secrets.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Checking for secrets"
+          }
+        ]
       }
     ]
   }
