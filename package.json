@@ -14,9 +14,6 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "cases:md": "node tools/csv-to-md.mjs",
-    "report:generate": "node tools/allure-reports.mjs full",
-    "report:open": "allure open ./allure/report",
-    "report": "npm run report:generate && npm run report:open",
     "report:run": "node tools/allure-reports.mjs run"
   },
   "devDependencies": {

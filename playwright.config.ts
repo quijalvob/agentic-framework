@@ -25,7 +25,7 @@ export default defineConfig({
   // Local cap of 3 (ADR 009): more workers caused teardown timeouts and truncated traces on the
   // shared demo. CI stays at 1 (ADR 001). A --workers flag on the command line still overrides this.
   workers: env.isCI ? 1 : 3,
-  // Allure replaces the html reporter (ADR 010). Full report: npm run report:generate, then npm run report:open.
+  // Allure replaces the html reporter (ADR 010).
   // Failure artefacts stay in test-results/ (for npx playwright show-trace) and are attached to Allure.
   // Not with --list: allure-playwright would write a "skipped" result for every listed test into
   // allure/results/, and the next report would show those instead of the last real run.

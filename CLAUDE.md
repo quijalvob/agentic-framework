@@ -81,7 +81,7 @@ A Playwright browser (`mcp__playwright__*`) is defined in `.mcp.json`. It uses t
 .claude/agents/   agent definitions
 .claude/hooks/    Claude Code hooks
 tools/            helpers the agents can call (csv-to-md.mjs: test-case CSV → Markdown view;
-                  allure-reports.mjs: per-run full Allure report archive (allure/runs/, last 10) + latest dashboard, runs after each local test run; also `npm run report:generate`)
+                  allure-reports.mjs: per-run full Allure report archive (allure/runs/, last 10) + latest dashboard, runs after each local test run; also `npm run report:run`)
 pages/            page objects (no assertions)
 fixtures/         custom fixtures: import `test`/`expect` from here, never from @playwright/test
 utils/            shared helpers and data factories
@@ -101,7 +101,6 @@ npx playwright test --list                                # check that tests are
 npx playwright test tests/generated/<feature>.spec.ts --repeat-each=3   # flakiness check
 npx playwright show-trace <trace.zip>                     # debug a failure
 npm run cases:md -- <feature>                             # regenerate docs/test-cases/md/<feature>.md (no arg: all; --check: fail if stale)
-npm run report                                            # build the full Allure report from the last run and open it
 npm run report:run                                        # rebuild this run's archived report (allure/runs/) and allure/dashboard/index.html by hand (automatic after each local run)
 ```
 

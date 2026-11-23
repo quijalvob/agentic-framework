@@ -6,10 +6,9 @@
 //                                        and `npm run report:run`:
 //       allure/runs/<YYYY-MM-DD_HHmmss>.html   full report of this run, one self-contained file; newest 10 kept
 //       allure/dashboard/index.html            dashboard of this run (latest only)
-//   node tools/allure-reports.mjs full   `npm run report:generate`: the folder report in allure/report/ (allurerc.mjs)
 //
-// `run` steps:
-//   1. One `allure generate` with allurerc.runs.mjs (awesome + dashboard) into allure/runs/.staging/
+// Steps:
+//   1. One `allure generate` with allurerc.mjs (awesome + dashboard) into allure/runs/.staging/
 //      (`--clean` wipes only that folder). Up to 2 retries on a Windows file lock (EPERM / EBUSY / EACCES).
 //      Failure: no archive entry, no archive file deleted, and the previous dashboard is removed so it is not
 //      mistaken for this run (unless a lock prevents even that).
@@ -26,17 +25,13 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 /** Same folder as ALLURE_RESULTS_DIR in utils/allure-reporting.ts. */
 const RESULTS_DIR = path.join(ROOT, 'allure', 'results');
 
-const RUNS_CONFIG = path.join(ROOT, 'allurerc.runs.mjs');
+const CONFIG = path.join(ROOT, 'allurerc.mjs');
 const RUNS_DIR = path.join(ROOT, 'allure', 'runs');
-/** Must match `output` in allurerc.runs.mjs. */
+/** Must match `output` in allurerc.mjs. */
 const STAGING_DIR = path.join(RUNS_DIR, '.staging');
 const STAGED_REPORT = path.join(STAGING_DIR, 'awesome', 'index.html');
 const STAGED_DASHBOARD = path.join(STAGING_DIR, 'dashboard', 'index.html');
 const DASHBOARD_FILE = path.join(ROOT, 'allure', 'dashboard', 'index.html');
-
-const FULL_CONFIG = path.join(ROOT, 'allurerc.mjs');
-/** Must match `output` in allurerc.mjs. */
-const FULL_REPORT_DIR = path.join(ROOT, 'allure', 'report');
 
 const KEEP_RUNS = 10;
 /** `2026-11-23_084412.html`, or `2026-11-23_084412-2.html` if that second is taken. Local time. */
@@ -184,7 +179,7 @@ async function runMode() {
   const started = Date.now();
 
   // 1. Generate the full report and the dashboard into the staging folder.
-  const generated = await generate(RUNS_CONFIG, [STAGED_REPORT, STAGED_DASHBOARD]);
+  const generated = await generate(CONFIG, [STAGED_REPORT, STAGED_DASHBOARD]);
   if (!generated.ok) {
     let stale = '';
     try {
@@ -234,31 +229,15 @@ async function runMode() {
   return 0;
 }
 
-async function fullMode() {
-  if (!hasResults()) {
-    console.log('Allure report: not generated, no results in allure/results/.');
-    return 1;
-  }
-  const started = Date.now();
-  const generated = await generate(FULL_CONFIG, [path.join(FULL_REPORT_DIR, 'index.html')]);
-  if (!generated.ok) {
-    console.log(`Allure report: not generated${retryNote(generated.retries)} (${generated.reason}).`);
-    return 1;
-  }
-  console.log(`Allure report: ${rel(FULL_REPORT_DIR)}/${retryNote(generated.retries)} (${elapsed(started)})`);
-  return 0;
-}
-
-const MODES = { run: runMode, full: fullMode };
 const mode = process.argv[2] ?? '';
 try {
-  if (!Object.hasOwn(MODES, mode)) {
-    console.log('Usage: node tools/allure-reports.mjs run|full');
+  if (mode !== 'run') {
+    console.log('Usage: node tools/allure-reports.mjs run');
     process.exitCode = 1;
   } else {
-    process.exitCode = await MODES[mode]();
+    process.exitCode = await runMode();
   }
 } catch (error) {
-  console.log(`Allure${mode === 'full' ? ' report' : ''}: not generated (${errorText(error)}).`);
+  console.log(`Allure: not generated (${errorText(error)}).`);
   process.exitCode = 1;
 }

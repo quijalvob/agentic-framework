@@ -1,7 +1,7 @@
 # ADR 010: Allure reporting
 
 - **Status:** Accepted (amends decision 6 of ADR 001: reporters; amends decision 3 of ADR 004: how the token refresh logs in)
-- **Date:** 2026-11-20 (amended 2026-11-23: decision 11, per-run full-report archive and dashboard; decision 4, lock retry; decision 12, all output under `allure/`)
+- **Date:** 2026-11-20 (amended 2026-11-23: decision 11, per-run full-report archive and dashboard; decision 4, lock retry; decision 12, all output under `allure/`; decision 13, on-demand folder report removed)
 
 ## Context
 
@@ -24,6 +24,7 @@ Amendment, 2026-11-23. The human asked: "I want to run commands as normal and th
 - then, on 2026-11-23, the answer to the two follow-up questions: "1a, 2a, update CLAUDE.md".
   - 1a: `npm run report` stays as it is (folder report plus server), now with lock retries.
   - 2a: the archived reports may keep traces for the last 10 runs. They stay local and are not shared.
+  - 1a was reversed later that day, see decision 13.
 - then, on 2026-11-23: "is it possible to re-structure the allure-<folders>, and put inside 'allure' folders?" Answers: layout "Short names (Recommended)", and "Yes, launch it". See decision 12. Paths in this ADR use the new layout, except where they describe what happened before the move.
 
 The folder report (`npm run report`) stays on demand. Checked with allure 3.33.0 and Playwright 1.65.0:
@@ -44,7 +45,7 @@ The folder report (`npm run report`) stays on demand. Checked with allure 3.33.0
 1. **Packages, pinned:** `allure` 3.33.0, `allure-playwright` 3.15.0, `allure-js-commons` 3.15.0. The last one is the version allure-playwright depends on, used for types only.
 2. **Reporters:** `list` plus `allure-playwright`, written to `allure/results/`. The `html` reporter and the `report` script that served it are gone. With `--list`, only `list` runs.
 3. **One run, one report:** the config's `globalSetup` (`utils/allure-reporting.ts`) clears `allure/results/` before each run. `--list` doesn't run it.
-4. **Report generation** reads `allurerc.mjs`:
+4. **Report generation** (superseded by decision 13) reads `allurerc.mjs`:
    - output `allure/report/`
    - history in `allure/history/history.jsonl`, limited to 20 entries
    - tree grouped by `parentSuite > suite > subSuite`
@@ -111,6 +112,11 @@ The folder report (`npm run report`) stays on demand. Checked with allure 3.33.0
     - The history files keep their names (`history.jsonl`, `dashboard-history.jsonl`). They and the archived reports were moved, so the trends and the archive carry on.
     - The other old folders were left in place for the human to delete. Nothing writes there anymore.
     - `.gitignore`, the ESLint ignores, tsconfig `exclude` and the VS Code excludes list `allure/`. They also keep the old `allure-*` entries, marked "remove once deleted", so the old folders stay ignored until then.
+13. **No on-demand folder report** (2026-11-23). The human, word for word: "i will not do "npm run report" anymore. Instead i'll just try to access the generate report with drilldowns per test case", then "Yes, launch test-architect".
+    - Removed: the `report`, `report:generate` and `report:open` scripts, the `full` mode of `tools/allure-reports.mjs`, `allure/report/` and `allure/history/history.jsonl`. This replaces decision 4 and the "1a" answer.
+    - One config: `allurerc.runs.mjs` became `allurerc.mjs`, with the hidden labels and grouping of decision 4 folded in. Decision 11 is otherwise unchanged, including `dashboard-history.jsonl` (name kept so the trend continues) and the lock retries.
+    - Existing `allure/report/` and `allure/history/history.jsonl` were left for the human to delete. `allure/` stays ignored everywhere.
+    - The consequences about the folder report's separate trend and about generating it before the next run no longer apply.
 
 ## Consequences
 

@@ -311,16 +311,12 @@ Decision record: ADR 010. Allure Report 3 (npm `allure` CLI, no Java) with the `
 | Allure raw results | `allure/results/`, cleared at the start of every `playwright test` run (not by `--list`, which writes nothing there) | No |
 | Full report of each run (automatic, local runs only) | `allure/runs/<YYYY-MM-DD_HHmmss>.html` (local time): one self-contained file with every test, step, error and attachment. Open it with a double-click. The newest 10 are kept | No |
 | Dashboard (automatic, local runs only) | `allure/dashboard/index.html`: summary of the latest run only | No |
-| Folder report (on demand) | `allure/report/`, served by `npm run report:open` | No |
-| History and trend | `allure/history/dashboard-history.jsonl`: the last 20 local runs (trend of the dashboard and of the archived reports). `allure/history/history.jsonl`: the last 20 `report:generate` runs (trend of the folder report) | No |
+| History and trend | `allure/history/dashboard-history.jsonl`: the last 20 local runs (trend of the dashboard and of the archived reports) | No |
 | Failure artefacts | `test-results/<test>/` (trace, video, screenshot, error-context), also attached to the test in Allure | No |
 
 ```
 npx playwright test …          # runs the tests, writes allure/results/, then (locally) allure/runs/<timestamp>.html and allure/dashboard/index.html
-npm run report:run             # the same automatic step, by hand: archives a report and updates the dashboard (adds 1 per-run history entry)
-npm run report:generate        # allure/results/ -> allure/report/ (replaces the old folder report, adds 1 history.jsonl entry, retries on Windows locks)
-npm run report:open            # serves allure/report/ and opens the browser
-npm run report                 # both
+npm run report:run             # the same automatic step, by hand: archives a report and updates the dashboard (adds 1 history entry)
 npx playwright show-trace test-results/<test>/trace.zip   # unchanged
 ```
 
@@ -331,11 +327,9 @@ npx playwright show-trace test-results/<test>/trace.zip   # unchanged
   - A failure prints one line `Allure: report and dashboard not generated (…)` and never changes the exit code or the test results. A failed generation adds nothing to `allure/runs/` and deletes nothing from it. A Windows file lock (`EPERM`/`EBUSY`/`EACCES`) is retried up to 2 times.
   - To recover, run `npm run report:run` before the next test run. Running it after a successful automatic run archives that run twice.
   - **Archived reports contain the traces**, which can hold the demo customer email and a short-lived JWT (section "Secrets in reports"). Keep `allure/runs/` local; don't share the files outside the team. A full signup run is about 36 MB, so 10 runs can take a few hundred MB. Delete `allure/runs/` to reclaim the space.
-  - Code: `tools/allure-reports.mjs` (`run`: generate, archive, dashboard, prune; `full`: the folder report with lock retries), with configs `allurerc.runs.mjs` and `allurerc.mjs`. It is called by `utils/allure-run-reporter.ts`. Keep that reporter after `allure-playwright` in `playwright.config.ts`. `allure/runs/.staging/` is temporary and wiped on every generation.
-- **Folder report (`npm run report`).** It is unchanged, apart from the lock retries.
-  - **One run, one report.** The next `playwright test` clears `allure/results/`, so generate the folder report before you start another run. To see several projects or files in one report, run them in one command.
-  - **Generate once per run.** Each `report:generate` adds a `history.jsonl` entry. Generating twice from the same results counts that run twice in its trend.
-- To reset a trend, delete its file in `allure/history/`.
+  - Code: `tools/allure-reports.mjs run` (generate, archive, dashboard, prune) with `allurerc.mjs`, the only Allure config. It is called by `utils/allure-run-reporter.ts`. Keep that reporter after `allure-playwright` in `playwright.config.ts`. `allure/runs/.staging/` is temporary and wiped on every generation.
+- **One run, one report.** Each run's report shows only that run. To see several projects or files in one report, run them in one command.
+- To reset the trend, delete `allure/history/dashboard-history.jsonl`.
 - All Allure output lives under `allure/` (ADR 010, decision 12).
 ### Labels derived automatically (specs do nothing)
 
