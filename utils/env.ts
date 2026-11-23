@@ -15,6 +15,8 @@ export const env = {
   baseUrl: process.env.BASE_URL || 'https://practicesoftwaretesting.com',
   apiUrl: process.env.API_URL || 'https://api.practicesoftwaretesting.com',
   isCI: !!process.env.CI,
+  /** Playwright sets TEST_PARALLEL_INDEX in each worker (0, 1, 2, ...). 0 in the runner process. */
+  parallelIndex: Number(process.env.TEST_PARALLEL_INDEX ?? 0),
 } as const;
 
 export function requireEnv(name: string): string {

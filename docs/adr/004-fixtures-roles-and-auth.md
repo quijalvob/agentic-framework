@@ -1,0 +1,24 @@
+# ADR 004: Fixtures, roles and login state
+
+- **Status:** Accepted
+- **Date:** 2026-11-19
+
+## Context
+
+The signup cases need anonymous browsers (most cases), a browser logged in as the demo customer (AUTH-TC-018), a browser logged in as a just-registered account without the login UI (AUTH-TC-009), and API calls from both UI and API specs. In the `ui` project the built-in `request` fixture points at `BASE_URL`, not the API. Toolshop JWTs live exactly 300 s (checked live 2026-11-19), so a storageState saved at the start of a run can expire before a later test uses it.
+
+## Decision
+
+1. `fixtures/index.ts` is the only source of `test` and `expect`. It provides `apiRequest`, `usersApi`, `postcodeApi`, `productsApi`, and the page objects `registerPage`, `loginPage`, `accountPage`, `navMenu`, `productPage` and `checkoutPage`, all on the test's `page`.
+2. A `role` option (`'anonymous' | 'customer' | 'admin'`, default `'anonymous'`) selects the login state: `test.use({ role: 'customer' })`. The fixture overrides `storageState`, so `page` and every page-object fixture are logged in. There is one pattern and no second "logged-in page" fixture.
+3. `utils/session.ts` `freshStorageState(role)` loads `.auth/<role>.json`. If the saved `auth-token` expires within 90 s, it logs the same role in again through `POST /users/login` (credentials from `.env`) and swaps in the new token, in memory only.
+4. `apiRequest` is a separate request context with `baseURL = API_URL` in every project. API clients in `utils/api/` use it, never the built-in `request`.
+5. `tests/setup/auth.setup.ts` logs in once per role (customer, admin) through the login page and saves `.auth/<role>.json`. The `setup` project records no trace, screenshot or video, so typed credentials never reach `test-results/`.
+6. Token login without the UI (AUTH-TC-009): `usersApi.loginForToken()` and then `loginWithToken(page, token)` before the first navigation. It writes `localStorage['auth-token']` from an init script.
+
+## Consequences
+
+- A setup failure (for example wrong `.env` credentials) skips the whole `ui` project, because `ui` depends on `setup`. To work on anonymous UI specs while the credentials are being fixed, run them with `--no-deps`.
+- The setup logs into both roles even though no current case needs admin. That costs one extra login per run and matches conventions section 8.
+- `loginWithToken` re-applies the token on every navigation of that page, so it is not suitable for tests that log out.
+- Playwright still writes `error-context.md` (a page snapshot) when a setup test fails. It can contain the email but never the password, because the field is masked.

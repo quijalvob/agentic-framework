@@ -1,3 +1,16 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "files.exclude": { "node_modules": true },
+    // Generated test output: don't watch or search it. Watching allure/ while Allure writes it
+    // can lock files and make generation fail with EPERM on Windows.
+    "files.watcherExclude": {
+        "**/allure/**": true,
+        "**/test-results/**": true,
+        "**/playwright-report/**": true
+    },
+    "search.exclude": {
+        "**/allure": true,
+        "**/test-results": true,
+        "**/playwright-report": true
+    }
 }

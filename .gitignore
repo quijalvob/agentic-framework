@@ -11,3 +11,6 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Allure (ADR 010): everything under allure/ (results, report, runs, dashboard, history)
+allure/

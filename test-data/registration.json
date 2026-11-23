@@ -1,0 +1,20 @@
+{
+  "$comment": "Static defaults for signup tests (docs/test-cases/csv/signup.csv). The passwords are fake values for throwaway accounts created by tests, never real credentials.",
+  "person": {
+    "firstName": "Test",
+    "lastName": "Customer",
+    "phone": "0612345678"
+  },
+  "password": "Abcdef1!x",
+  "otherPassword": "Zyxwvu2@q",
+  "nlAddress": {
+    "country": "NL",
+    "countryLabel": "Netherlands (the)",
+    "postalCode": "1234AB",
+    "houseNumber": "42",
+    "street": "Gerritsenstraat",
+    "city": "Oosthuizen",
+    "state": "Groningen"
+  },
+  "inStockProductName": "Combination Pliers"
+}

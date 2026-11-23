@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 import playwright from 'eslint-plugin-playwright';
 
 export default defineConfig([
-  globalIgnores(['node_modules/', 'test-results/', 'playwright-report/', 'blob-report/', '.auth/']),
+  globalIgnores(['node_modules/', 'test-results/', 'playwright-report/', 'blob-report/', '.auth/', 'allure/']),
 
   // TypeScript everywhere, with type information so that missing `await`s are caught.
   {
@@ -20,6 +20,23 @@ export default defineConfig([
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    },
+  },
+
+  // Plain Node ESM helper scripts in tools/ (no type information; core rules only).
+  {
+    files: ['tools/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: 'module',
+      globals: { process: 'readonly', console: 'readonly', URL: 'readonly' },
+    },
+    rules: {
+      'no-undef': 'error',
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      'prefer-const': 'error',
+      'no-var': 'error',
+      eqeqeq: 'error',
     },
   },
 
@@ -50,6 +67,12 @@ export default defineConfig([
               name: '@playwright/test',
               message: 'Import `test` and `expect` from fixtures/ instead (see docs/conventions.md).',
               allowTypeImports: true,
+            },
+          ],
+          patterns: [
+            {
+              group: ['allure-js-commons', 'allure-js-commons/*', 'allure-playwright', 'allure-playwright/*'],
+              message: 'No Allure calls in specs. Use caseMeta() from utils/allure.ts (see docs/conventions.md section 9).',
             },
           ],
         },
