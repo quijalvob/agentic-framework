@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "cases:md": "node tools/csv-to-md.mjs",
-    "report:run": "node tools/allure-reports.mjs run"
+    "report:run": "node tools/allure-reports.mjs run",
+    "triage:locators": "node tools/locator-triage.mjs"
   },
   "devDependencies": {
     "@playwright/mcp": "0.0.84",

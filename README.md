@@ -42,6 +42,10 @@ Ask Claude in plain language, for example *"Explore cart"*, *"Write test cases f
 
 Tests that fail because of a real product bug stay failing and are recorded in the CSV and the review. They are never skipped or loosened.
 
+### Fixing broken locators ("heal")
+
+After each local run, a script lists failures that look like a broken locator (element not found, more than one match, or found but hidden) in `allure/triage/locators.md`, and prints `Locators: N suspected broken` or `Locators: none suspected`. When it reports any, say **"heal"**. `test-automation-engineer` checks each one in the live page and sorts it as an outdated locator, a product bug or an environment problem. `test-architect` fixes the page objects, and `test-reviewer` checks the result. Nothing is fixed unless you say "heal". A wrong locator inside an assertion (`expect(...)`) isn't flagged; say *"tests are failing"* for those.
+
 ## Running tests
 
 ```
@@ -52,9 +56,14 @@ npm run test:generated       # tests waiting for review
 npx playwright test --grep @smoke
 npm run typecheck
 npm run lint
+npm run triage:locators      # rerun the locator triage on the last run
 ```
 
-After each local run, the terminal prints the path of a self-contained Allure report with drill-down per test case (`allure/runs/`, last 10 kept; open it from disk). To debug a failure: `npx playwright show-trace test-results/<test>/trace.zip`.
+After each local run, the terminal prints two lines:
+- `Allure: …`, the path of a self-contained report with drill-down per test case (`allure/runs/`, last 10 kept). Open it from disk.
+- `Locators: …`, the result of the locator triage (see "Fixing broken locators").
+
+To debug a failure: `npx playwright show-trace test-results/<test>/trace.zip`.
 
 ## Project layout
 
@@ -65,7 +74,7 @@ pages/             page objects               tests/ui/         approved UI test
 fixtures/          test/expect + fixtures     tests/api/        approved API tests (humans only)
 utils/             helpers, factories, API    docs/             test cases, explorations, reviews,
 test-data/         static data                                  ADRs, conventions
-tools/             CSV→MD and Allure scripts
+tools/             CSV→MD, Allure and locator-triage scripts
 ```
 
 Which project runs a file depends only on its name: `*.setup.ts` → `setup`, `*.api.spec.ts` → `api`, any other `*.spec.ts` → `ui`.

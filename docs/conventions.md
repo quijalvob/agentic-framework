@@ -291,7 +291,7 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 | `jwt.ts` | `decodeJwtPayload<ToolshopJwtClaims>(token)` (claims `role`, `exp`, …) |
 | `allure.ts` | `caseMeta({ priority })`, `Priority`, `SEVERITY_BY_PRIORITY` (section 9) |
 
-`utils/allure-reporting.ts` (reporter options and the globalSetup that clears `allure/results/`) and `utils/allure-run-reporter.ts` (the per-run report archive and dashboard, section 9; it runs `tools/allure-reports.mjs`) are used only by `playwright.config.ts`. Specs never import them.
+`utils/allure-reporting.ts` (reporter options and the globalSetup that clears `allure/results/`) and `utils/allure-run-reporter.ts` (the after-run steps, section 9: it runs `tools/allure-reports.mjs`, then `tools/locator-triage.mjs`) are used only by `playwright.config.ts`. Specs never import them.
 
 ### Test data and accounts (ADR 007)
 
@@ -313,10 +313,12 @@ Decision record: ADR 010. Allure Report 3 (npm `allure` CLI, no Java) with the `
 | Dashboard (automatic, local runs only) | `allure/dashboard/index.html`: summary of the latest run only | No |
 | History and trend | `allure/history/dashboard-history.jsonl`: the last 20 local runs (trend of the dashboard and of the archived reports) | No |
 | Failure artefacts | `test-results/<test>/` (trace, video, screenshot, error-context), also attached to the test in Allure | No |
+| Locator triage (automatic, local runs only) | `allure/triage/locators.md`: failures of the latest run that look like a broken locator (ADR 011, see "Locator triage" below) | No |
 
 ```
 npx playwright test …          # runs the tests, writes allure/results/, then (locally) allure/runs/<timestamp>.html and allure/dashboard/index.html
 npm run report:run             # the same automatic step, by hand: archives a report and updates the dashboard (adds 1 history entry)
+npm run triage:locators        # the locator triage, by hand, on the last run's allure/results/
 npx playwright show-trace test-results/<test>/trace.zip   # unchanged
 ```
 
@@ -331,6 +333,16 @@ npx playwright show-trace test-results/<test>/trace.zip   # unchanged
 - **One run, one report.** Each run's report shows only that run. To see several projects or files in one report, run them in one command.
 - To reset the trend, delete `allure/history/dashboard-history.jsonl`.
 - All Allure output lives under `allure/` (ADR 010, decision 12).
+
+### Locator triage (ADR 011)
+
+After the `Allure:` line, every local run prints `Locators: N suspected broken (AUTH-TC-001, …), see allure/triage/locators.md` or `Locators: none suspected, …`. `tools/locator-triage.mjs` reads the masked `allure/results/` of the last run. It never changes the exit code or the test results.
+- **Flagged:** a failure while Playwright was **acting** on a locator (`locator.click/fill/…`) that matched 0 elements or only a hidden one, and any strict mode violation (more than one element, also inside an `expect`).
+- **Never flagged:** other failed `expect()`s. That includes `element(s) not found`, because an `expect` checks that the element appears, so a missing one is usually the product (signup B9). Also never flagged: disabled or read-only elements, and value, status or URL mismatches.
+- Each entry is a **candidate** with its case ID and variant, locator, the `pages/` line that defines it (best effort), spec line, error, trace and ARIA snapshot. Nothing is fixed automatically.
+  - Agents start only when the human says "heal".
+  - The test-automation-engineer then confirms each candidate in the live page. An outdated locator is fixed in `pages/` (never in the spec, and never by weakening an assertion). A removed or changed element is a suspected product bug, and the test stays failing.
+- Many candidates failing at their first action in one run usually means the site didn't load. Rerun before healing.
 ### Labels derived automatically (specs do nothing)
 
 | Allure label | Example | Source |

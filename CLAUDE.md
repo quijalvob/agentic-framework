@@ -50,6 +50,7 @@ requirement ──► test-analyst ──► test-architect (only if new buildin
 - "Write test cases for X" → step 1 only.
 - "Automate X" → check that `docs/test-cases/csv/X.csv` exists. If it doesn't, run step 1 and stop for the human's approval. Once the CSV is approved, run steps 2–4.
 - "Tests are failing" → `test-automation-engineer` (diagnose test bug vs product bug), then `test-reviewer`.
+- "Heal" (after a local run printed `Locators: N suspected broken`) → `test-automation-engineer` in heal mode with `allure/triage/locators.md`. It confirms each candidate in the live page. Page-object fixes it reports as "this needs a framework change" go to `test-architect`, then back to the engineer to rerun. Then `test-reviewer`. The triage itself is a script (ADR 011), not an agent: nothing is healed unless the human says "heal".
 - "Add/change a fixture, page object, config or convention" → `test-architect`.
 - Several features → one feature at a time. Finish and get the human's approval for one feature before starting the next. Within a feature, keep the steps in order.
 
@@ -81,7 +82,8 @@ A Playwright browser (`mcp__playwright__*`) is defined in `.mcp.json`. It uses t
 .claude/agents/   agent definitions
 .claude/hooks/    Claude Code hooks
 tools/            helpers the agents can call (csv-to-md.mjs: test-case CSV → Markdown view;
-                  allure-reports.mjs: per-run full Allure report archive (allure/runs/, last 10) + latest dashboard, runs after each local test run; also `npm run report:run`)
+                  allure-reports.mjs: per-run full Allure report archive (allure/runs/, last 10) + latest dashboard, runs after each local test run; also `npm run report:run`;
+                  locator-triage.mjs: after-run locator triage → allure/triage/locators.md (ADR 011); also `npm run triage:locators`)
 pages/            page objects (no assertions)
 fixtures/         custom fixtures: import `test`/`expect` from here, never from @playwright/test
 utils/            shared helpers and data factories
@@ -102,6 +104,7 @@ npx playwright test tests/generated/<feature>.spec.ts --repeat-each=3   # flakin
 npx playwright show-trace <trace.zip>                     # debug a failure
 npm run cases:md -- <feature>                             # regenerate docs/test-cases/md/<feature>.md (no arg: all; --check: fail if stale)
 npm run report:run                                        # rebuild this run's archived report (allure/runs/) and allure/dashboard/index.html by hand (automatic after each local run)
+npm run triage:locators                                   # list suspected broken locators from the last run → allure/triage/locators.md (automatic after each local run)
 ```
 
 ## Rules that apply everywhere
