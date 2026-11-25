@@ -37,11 +37,34 @@ export interface LoginRequest {
   password: string;
 }
 
-/** POST /users/login 200. */
-export interface LoginResponse {
-  access_token: string;
+/** 201 body of POST /users/register (checked live 2026-11-25). The password is never returned. */
+export interface RegisterResponse {
+  id: string;
+  first_name: string;
+  last_name: string;
+  dob: string;
+  phone: string;
+  email: string;
+  created_at: string;
+  address: Partial<Address>;
   [key: string]: unknown;
 }
+
+/** An account created by `usersApi.createAccount()`: the payload that was sent plus the new account's id. */
+export type CreatedAccount = RegisterPayload & { id: string };
+
+/** POST /users/login 200, and GET /users/refresh 200 (same shape, checked live 2026-11-25). */
+export interface LoginResponse {
+  access_token: string;
+  /** 'bearer' */
+  token_type: string;
+  /** Lifetime in seconds (300). */
+  expires_in: number;
+  [key: string]: unknown;
+}
+
+/** GET /users/refresh 200: a new token. The old token is rejected from then on (checked live 2026-11-25). */
+export type RefreshResponse = LoginResponse;
 
 /** GET /users/me 200 (fields used by the signup cases; the rest is untyped). */
 export interface UserProfile {
@@ -57,7 +80,11 @@ export interface UserProfile {
 /** 422 body of POST /users/register: field path to messages, e.g. { 'address.street': ['...'] }. */
 export type FieldErrors = Record<string, string[]>;
 
-/** Generic message body, e.g. 403 { message: 'Forbidden' }. */
+/**
+ * Generic message body, e.g. 403 { message: 'Forbidden' }. Also: GET /users/logout 200
+ * { message: 'Successfully logged out' }, GET /users/me 401 { message: 'Unauthorized' },
+ * GET /users/refresh 401 { message: 'Token is not valid' }.
+ */
 export interface MessageBody {
   message: string;
   [key: string]: unknown;

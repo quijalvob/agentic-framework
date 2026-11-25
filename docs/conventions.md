@@ -151,6 +151,21 @@ Playwright picks the project from the **filename**, the same way in every folder
   ```
   and computes its dates after that line, inside the test.
 - **JavaScript dialogs:** `const dialogs = recordDialogs(page)` before the action, then `expect(dialogs.messages).toEqual([])`.
+- **The app's token in localStorage** (ADR 012). The app writes and removes `auth-token` asynchronously, so poll it. The page must show the app (not `about:blank`):
+  ```ts
+  await expect.poll(() => readAuthToken(page)).toBeNull();          // "localStorage has no auth-token"
+  await expect.poll(() => readAuthToken(page)).toBe(token);         // "auth-token equals <token>"
+  await storeAuthToken(page, token);                                // "Store <token> in localStorage" on the open page, then reload
+  ```
+  Never log, print or attach a token.
+- **Waiting out a real token expiry** (ADR 012, AUTH-TC-028). The server checks `exp`, so the clock can't be faked. This is the only sanctioned fixed wait:
+  ```ts
+  test.setTimeout(TOKEN_EXPIRY_TEST_TIMEOUT_MS);   // first line of the test (8 minutes)
+  …
+  await waitForTokenExpiry(token);                 // resolves when exp + 10 s has passed
+  ```
+  Don't wait for an expiry any other way (no `waitForTimeout`, no polling the API for the 401 the test asserts). Exclude such tests from `--repeat-each` checks (`--grep-invert AUTH-TC-028`) and run them once separately.
+- **Google sign-in popup** (ADR 013, AUTH-TC-038): `const attempt = await loginPage.openGoogleSignIn()`. Nothing reaches Google. Assert on `attempt.redirectUrl` (parse it with `new URL(...)` and check host, `redirect_uri`, `response_type`, `scope`) and that `page` stays on `/auth/login`. `attempt.popup.url()` is the API URL, not Google's.
 - **Variant tests** (ADR 008, human decision 2026-11-19): a case whose Test Data lists variants gets **one `test()` per variant**. Today that is AUTH-TC-005, 006, 012 and 013.
   - Title: `<Case ID> (<variant key>) <Case title>: <variant label>`, for example `AUTH-TC-005 (b) Date of Birth outside the 18 to 75 age range is rejected by the server: <today-75y>`. The case ID stays the first token.
   - Variant key:
@@ -168,7 +183,7 @@ Playwright picks the project from the **filename**, the same way in every folder
   - Review findings about one variant cite its key (`AUTH-TC-005 (b)`). Findings about the whole case cite the bare ID.
 - **Expected product bugs:** a test that fails because of a suspected product bug stays failing. Don't add `test.fail()`, `expect.soft`, skips, retries or looser matchers to make it pass. The engineer records the failure in the CSV.
 - Not allowed:
-  - `waitForTimeout`
+  - `waitForTimeout`, or any other fixed sleep (the one exception is `waitForTokenExpiry`, above)
   - `test.only`
   - an unconditional `test.skip`
   - `page.pause()`
@@ -207,7 +222,13 @@ Playwright picks the project from the **filename**, the same way in every folder
 ## 7a. Playwright browser for agents (MCP)
 
 - The Playwright browser (`mcp__playwright__*` tools) is defined in `.mcp.json`. `test-analyst`, `test-architect` and `test-automation-engineer` use it; the main session delegates instead of using it.
-- The browser is installed Google Chrome, headless, with a fresh profile each time. It can only reach `practicesoftwaretesting.com` and `api.practicesoftwaretesting.com`. Screenshots go to `test-results/mcp/` (git-ignored).
+- The browser is installed Google Chrome, **headed** (a visible window; human decision 2026-11-25), with a fresh profile each time. Screenshots go to `test-results/mcp/` (git-ignored).
+- **Network restriction (ADR 014).** The browser reaches only `https://practicesoftwaretesting.com` and `https://api.practicesoftwaretesting.com`, including redirects, popups and new tabs. Two layers do this:
+  - `--allowed-origins` blocks direct requests with `ERR_BLOCKED_BY_CLIENT`. It doesn't affect redirects.
+  - A dead local proxy (`--proxy-server http://127.0.0.1:9`) with `--proxy-bypass` for exactly those two hosts blocks everything else in Chrome's network stack (`ERR_PROXY_CONNECTION_FAILED`). Playwright's `context.request` is blocked the same way.
+  - To allow another host, add it to both flags in `.mcp.json` and record it in ADR 014.
+  - `browser_run_code_unsafe` is denied for every agent by a Claude Code permission rule in `.claude/settings.json` (human decision 2026-11-25). It runs Node code outside the browser, which the network restriction can't cover, so with the rule in place there is no remaining gap. Instead, use `browser_click`, `browser_tabs` and `browser_network_requests`, or a scratch Playwright probe run from the scratchpad with its own config (never a spec in `tests/`).
+  - A change to `.mcp.json` takes effect in the next Claude Code session.
 - The `@playwright/mcp` version is pinned in `package.json`; `.mcp.json` runs that installed copy. To upgrade it, change the version there and run `npm install`.
 - Claude Code asks once per machine to approve the project's MCP servers. Approve `playwright`.
 - Confirm every locator in the live page before writing it. Never guess.
@@ -232,7 +253,9 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 |---|---|
 | Anonymous browser | Default. Nothing to do. |
 | Demo customer or admin | `test.use({ role: 'customer' })` (or `'admin'`) at the top of the file or inside a `test.describe`. `page` and every page-object fixture are then logged in from `.auth/<role>.json`. The token is refreshed through the API if it is about to expire (JWTs live 300 s). |
-| An account created in the test, logged in without the UI | `await usersApi.createAccount(buildRegisterPayload({...}))`, then `const token = await usersApi.loginForToken({ email, password })`, then `await loginWithToken(page, token)` before the first `page.goto`. |
+| An account created in the test, logged in without the UI | `const account = await usersApi.createAccount(buildRegisterPayload({...}))`, then `const token = await usersApi.loginForToken({ email: account.email, password: account.password })`, then `await loginWithToken(page, token)` before the first `page.goto`. The token is planted once per tab (ADR 012), so this is also the pattern for tests that sign out, wait for expiry or have the token cleared. |
+| An open page that gets a token later (anonymous first, then "store the token and reload") | `await storeAuthToken(page, token)` while the page shows the app, then `await page.reload()`. |
+| A token the server rejects before it expires | `await usersApi.logout(token)` (throwaway account only). |
 
 `tests/setup/auth.setup.ts` writes `.auth/customer.json` and `.auth/admin.json` with the credentials from `.env`. The `setup` project records no trace, screenshot or video.
 
@@ -247,6 +270,8 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 | `navMenu` | `NavMenu` | top navigation on every page |
 | `productPage` | `ProductPage` | `/product/{id}` |
 | `checkoutPage` | `CheckoutPage` | `/checkout` steps 1 to 3 |
+| `forgotPasswordPage` | `ForgotPasswordPage` | `/auth/forgot-password` |
+| `profilePage` | `ProfilePage` | `/account/profile` |
 | `apiRequest` | `APIRequestContext` | `baseURL = API_URL` in every project. Use it instead of `request`. |
 | `usersApi` | `UsersApi` | `/users/*` |
 | `postcodeApi` | `PostcodeApi` | `/postcode-lookup` |
@@ -260,24 +285,28 @@ Use these. Don't write new framework patterns in a spec. If something is missing
   - actions: `goto()`, `fillForm(data)`, `waitForAddressLookup(query?)`, `submitAndWaitForResponse()`, `typePasswordKeyByKey(v)`, `clearPasswordWithKeyboard()`, `passwordStrengthPercent()`
   - `addressLookups` records every lookup the page made
 - `LoginPage`
-  - locators: `heading`, `email`, `password`, `submitButton`, `emailError`, `passwordError`, `loginError`, `registerLink`
-  - actions: `goto()`, `fillCredentials(email, password)`, `submitAndWaitForResponse()`
+  - `LoginPage.path` (`'/auth/login'`)
+  - locators: `heading`, `form` (`login-form`), `email`, `password`, `passwordToggle` (the eye button; no accessible name today, ADR 005), `submitButton`, `emailError`, `passwordError`, `loginError` (aria-live assertive), `registerLink`, `forgotPasswordLink`, `googleSignInButton`
+  - actions: `goto()`, `fillCredentials(email, password)`, `submitAndWaitForResponse()`, `openGoogleSignIn()` (returns `{ popup, socialLoginUrl, socialLoginStatus, redirectUrl }`; nothing reaches Google, ADR 013)
+- `ForgotPasswordPage`: `ForgotPasswordPage.path` (`'/auth/forgot-password'`), `heading`, `email`, `submitButton` (`forgot-password-submit`, value 'Set New Password'), `goto()`. Never submitted.
 - `AccountPage`: `AccountPage.path` (`'/account'`), `heading`, `goto()`
-- `NavMenu`: `userMenuButton` (`nav-menu`), `signInLink`, `myAccountLink`, `signOutLink`, `cartLink`, `cartQuantity`, `markupInUserMenu` (`<b>`/`<script>` inside `nav-menu`)
+- `ProfilePage`: `ProfilePage.path` (`'/account/profile'`), `heading` ('Profile'), `firstName` (`first-name`), `goto()`
+- `NavMenu`: `userMenuButton` (`nav-menu`), `signInLink`, `myAccountLink`, `myFavoritesLink`, `myProfileLink`, `myInvoicesLink`, `myMessagesLink`, `signOutLink` (the user-menu links are `nav-my-*` / `nav-sign-out`, visible after clicking `userMenuButton`), `cartLink`, `cartQuantity`, `markupInUserMenu` (`<b>`/`<script>` inside `nav-menu`)
 - `ProductPage`: `name`, `addToCartButton`, `goto(id)`, `addToCart()` (returns the `POST /carts/{id}` response)
 - `CheckoutPage`: `proceedFromCart` (`proceed-1`), `proceedFromSignIn` (`proceed-2`), `proceedFromBilling` (`proceed-3`), `signedInGreeting`, `billingHeading`, `goto()`, `imagesWithSrc(src)`
 
 ### API clients (`utils/api/`)
 
 - Raw methods return the `APIResponse` for any status, so the test asserts status and body:
-  - `usersApi.register(body)`, `usersApi.login({ email, password })`, `usersApi.me(token?)`, `usersApi.list(token?)`
+  - `usersApi.register(body)`, `usersApi.login({ email?, password? })` (keys may be left out), `usersApi.me(token?)`, `usersApi.list(token?)`, `usersApi.logout(token?)`, `usersApi.refresh(token?)` (no argument: no Authorization header)
   - `postcodeApi.lookup({ country, postcode, house_number })`
   - `productsApi.search(q)`
 - Precondition helpers throw on failure. Use them only for setup:
-  - `usersApi.createAccount(payload)`
+  - `usersApi.createAccount(payload)`: returns the payload plus the new account's `id` (`CreatedAccount`)
   - `usersApi.loginForToken(credentials)`
   - `productsApi.findInStockByName(name)`
-- Body types in `utils/api/types.ts`: `RegisterPayload`, `RegisterRequestBody` (accepts `{}` and extra keys), `LoginResponse`, `UserProfile`, `FieldErrors`, `MessageBody`, `ErrorBody`, `PostcodeLookupResult`, `ValidationErrorBody`, `Product`. Read a body with `(await response.json()) as FieldErrors`.
+- `logout` and `refresh` make the server reject the token they get (a refresh returns a new one). Call them only with tokens of throwaway accounts, never with a `role` test's saved login (ADR 012).
+- Body types in `utils/api/types.ts`: `RegisterPayload`, `RegisterRequestBody` (accepts `{}` and extra keys), `RegisterResponse`, `CreatedAccount`, `LoginResponse` (`access_token`, `token_type`, `expires_in`), `RefreshResponse` (same shape), `UserProfile`, `FieldErrors`, `MessageBody` (also the logout 200 and the `/users/me` and `/users/refresh` 401 bodies), `ErrorBody` (`POST /users/login` failures use `error`, not `message`), `PostcodeLookupResult`, `ValidationErrorBody`, `Product`. Read a body with `(await response.json()) as FieldErrors`.
 
 ### Utilities (`utils/`)
 
@@ -287,8 +316,8 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 | `dates.ts` | `utcDateYearsAgo(years, plusDays?)`, `relativeDateWindow()`, `formatUtcDate(date)` |
 | `network.ts` | `waitForApiResponse(page, method, path, { query?, status? }?)` (`status`: number or list; only for state waits), `trackApiCalls(page, method, path)` |
 | `dialogs.ts` | `recordDialogs(page)` |
-| `session.ts` | `loginWithToken(page, token)`, `AUTH_TOKEN_KEY` |
-| `jwt.ts` | `decodeJwtPayload<ToolshopJwtClaims>(token)` (claims `role`, `exp`, …) |
+| `session.ts` | `loginWithToken(page, token)` (planted once per tab), `storeAuthToken(page, token)`, `readAuthToken(page)` (poll it), `waitForTokenExpiry(token, { marginSeconds? })`, `TOKEN_EXPIRY_TEST_TIMEOUT_MS`, `AUTH_TOKEN_KEY` (ADR 012) |
+| `jwt.ts` | `decodeJwtPayload<ToolshopJwtClaims>(token)` (claims `role`, `exp`, …), `tamperJwtSignature(token)` |
 | `allure.ts` | `caseMeta({ priority })`, `Priority`, `SEVERITY_BY_PRIORITY` (section 9) |
 
 `utils/allure-reporting.ts` (reporter options and the globalSetup that clears `allure/results/`) and `utils/allure-run-reporter.ts` (the after-run steps, section 9: it runs `tools/allure-reports.mjs`, then `tools/locator-triage.mjs`) are used only by `playwright.config.ts`. Specs never import them.
@@ -296,6 +325,7 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 ### Test data and accounts (ADR 007)
 
 - Throwaway accounts: one `uniqueEmail()` per account to create, one per variant iteration. They use the fake password `registrationData.password` (`Abcdef1!x`), never `.env` credentials.
+- Tests that change an account's auth state create their own throwaway account (ADR 012). That covers locking it with failed logins (AUTH-TC-019, 020), logging a token out, refreshing it, or waiting for it to expire. Never use the `.env` demo accounts or a `role` login for this. A locked or invalidated demo account breaks every other test.
 - **Daily data reset (scheduling rule only):** don't schedule runs that create accounts or use saved logins around the daily data reset at about 06:00 UTC. It deletes accounts and invalidates tokens. The human decided on 2026-11-19 that there is **no code guard or skip** for this window. Don't add one in specs. If a run near the reset fails with vanished accounts or rejected tokens, rerun it later.
 - Look products up by name (`productsApi.findInStockByName(registrationData.inStockProductName)`). IDs change with every reset.
 

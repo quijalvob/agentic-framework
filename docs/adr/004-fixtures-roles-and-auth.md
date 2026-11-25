@@ -20,5 +20,5 @@ The signup cases need anonymous browsers (most cases), a browser logged in as th
 
 - A setup failure (for example wrong `.env` credentials) skips the whole `ui` project, because `ui` depends on `setup`. To work on anonymous UI specs while the credentials are being fixed, run them with `--no-deps`.
 - The setup logs into both roles even though no current case needs admin. That costs one extra login per run and matches conventions section 8.
-- `loginWithToken` re-applies the token on every navigation of that page, so it is not suitable for tests that log out.
+- *Replaced by ADR 012 (2026-11-25):* `loginWithToken` now plants the token once per tab, so it is safe in tests that log out. It used to re-apply the token on every navigation of that page.
 - Playwright still writes `error-context.md` (a page snapshot) when a setup test fails. It can contain the email but never the password, because the field is masked.

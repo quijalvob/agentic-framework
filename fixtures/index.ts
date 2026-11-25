@@ -1,5 +1,14 @@
 import { test as base, expect, type APIRequestContext } from '@playwright/test';
-import { AccountPage, CheckoutPage, LoginPage, NavMenu, ProductPage, RegisterPage } from '../pages';
+import {
+  AccountPage,
+  CheckoutPage,
+  ForgotPasswordPage,
+  LoginPage,
+  NavMenu,
+  ProductPage,
+  ProfilePage,
+  RegisterPage,
+} from '../pages';
 import { PostcodeApi, ProductsApi, UsersApi } from '../utils/api';
 import { env, type Role } from '../utils/env';
 import { freshStorageState } from '../utils/session';
@@ -31,6 +40,8 @@ type Fixtures = {
   navMenu: NavMenu;
   productPage: ProductPage;
   checkoutPage: CheckoutPage;
+  forgotPasswordPage: ForgotPasswordPage;
+  profilePage: ProfilePage;
 };
 
 export const test = base.extend<Options & Fixtures>({
@@ -58,6 +69,8 @@ export const test = base.extend<Options & Fixtures>({
   navMenu: async ({ page }, use) => use(new NavMenu(page)),
   productPage: async ({ page }, use) => use(new ProductPage(page)),
   checkoutPage: async ({ page }, use) => use(new CheckoutPage(page)),
+  forgotPasswordPage: async ({ page }, use) => use(new ForgotPasswordPage(page)),
+  profilePage: async ({ page }, use) => use(new ProfilePage(page)),
 });
 
 export { expect };

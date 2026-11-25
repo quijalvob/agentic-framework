@@ -10,6 +10,10 @@
         "--isolated",
         "--allowed-origins",
         "https://practicesoftwaretesting.com;https://api.practicesoftwaretesting.com",
+        "--proxy-server",
+        "http://127.0.0.1:9",
+        "--proxy-bypass",
+        "practicesoftwaretesting.com,api.practicesoftwaretesting.com",
         "--output-dir",
         "test-results/mcp"
       ]

@@ -27,3 +27,9 @@ The conventions prefer `getByRole`, then `getByLabel`, then `getByTestId`, and f
 - When the app adds an accessible name or data-test to the toggle or meter, switch the page object to it and drop the exception.
 - If the meter's class names change, only `RegisterPage` changes. AUTH-TC-016 then fails with "element not found", and must not be weakened.
 - `playwright/no-raw-locators` stays a warning in `pages/` and an error in `tests/`.
+
+## Amendment 2026-11-25: login page
+
+- `/auth/login` uses the same `<app-password-input>` component (checked live 2026-11-25). Its show/hide button also has no accessible name and no data-test. `LoginPage.passwordToggle` uses the same exception as `RegisterPage.passwordToggle` (component tag plus role). AUTH-TC-039 expects a name (suspected defect). When one is added, switch both page objects to `getByRole` with the name.
+- The submit control on `/auth/forgot-password` (data-test `forgot-password-submit`) is located by data-test, because AUTH-TC-037 asserts its value "Set New Password". The user-menu links (`nav-my-*`) are located by data-test for the same reason: AUTH-TC-030 asserts their texts.
+- "Forgot your Password?" (link) and "Sign in with Google" (button, name from aria-label) have unique accessible names, so they use `getByRole`.
