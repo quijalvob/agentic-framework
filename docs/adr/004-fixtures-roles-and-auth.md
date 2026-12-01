@@ -22,3 +22,14 @@ The signup cases need anonymous browsers (most cases), a browser logged in as th
 - The setup logs into both roles even though no current case needs admin. That costs one extra login per run and matches conventions section 8.
 - *Replaced by ADR 012 (2026-11-25):* `loginWithToken` now plants the token once per tab, so it is safe in tests that log out. It used to re-apply the token on every navigation of that page.
 - Playwright still writes `error-context.md` (a page snapshot) when a setup test fails. It can contain the email but never the password, because the field is masked.
+
+## Amendment 2026-12-01: setup waits for the profile and reports its status
+
+**Context.** On GitHub Actions both setup logins got a 200 from `POST /users/login`, but then `nav-menu` was not found within the 5 s expect timeout, so all `ui` tests were skipped. Locally the same commit passes. The setup records no trace (credentials), so "element not found" was the only evidence. The user menu renders from `GET /users/me`, and its first call after login returns 401 (ADR 006 amendment).
+
+**Decision.**
+1. Before clicking Login, the setup starts `trackApiCalls(page, 'GET', '/users/me')` (ADR 006). After the login assertion it polls the status of the last finished call until it is 200 (`expect.poll`, message `GET /users/me after login for the <role> account`). A rejection (403, 429, a persistent 401) fails with the real status. `null` means no call finished.
+2. `waitForApiResponse` is not used here. Without `status` it resolves on the expected first 401. With `{ status: 200 }`, a rejection would only show up as a timeout.
+3. The poll times out after 15 s (`PROFILE_LOAD_TIMEOUT_MS`) instead of 5 s, to allow for the slower path from CI runners to the shared demo. It costs time only when the profile is late. The `nav-menu` check keeps the default 5 s, because after a 200 the menu renders client-side only.
+
+**Consequences.** A failed CI setup now shows whether `/users/me` was rejected (a non-200 status) or never finished (`null`), and a late response gets 15 s. Messages contain only the role, never credentials.

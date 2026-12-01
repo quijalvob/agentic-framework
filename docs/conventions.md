@@ -257,7 +257,7 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 | An open page that gets a token later (anonymous first, then "store the token and reload") | `await storeAuthToken(page, token)` while the page shows the app, then `await page.reload()`. |
 | A token the server rejects before it expires | `await usersApi.logout(token)` (throwaway account only). |
 
-`tests/setup/auth.setup.ts` writes `.auth/customer.json` and `.auth/admin.json` with the credentials from `.env`. The `setup` project records no trace, screenshot or video.
+`tests/setup/auth.setup.ts` writes `.auth/customer.json` and `.auth/admin.json` with the credentials from `.env`. The `setup` project records no trace, screenshot or video. After login it polls the status of the last `GET /users/me` until it is 200 (up to 15 s), so on CI a rejected profile call fails with its status (ADR 004, amendment 2026-12-01).
 
 ### Fixtures (`fixtures/index.ts`)
 
