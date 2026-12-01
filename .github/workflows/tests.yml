@@ -27,7 +27,9 @@ jobs:
       - run: npm run cases:md -- --check     # fails if a test-case .md is out of date
 
   e2e:
-    name: Playwright (setup, ui, api)
+    # API only: on GitHub's runners Cloudflare's bot check blocks the browser after login,
+    # so the setup project (and every UI test) can't run there. UI tests run locally before a push.
+    name: Playwright (api)
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -46,8 +48,8 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run tests
-        run: npx playwright test
+      - name: Run API tests
+        run: npx playwright test --project=api
 
       # These run even when tests fail (they will, because of the known bugs).
       - name: Locator triage
