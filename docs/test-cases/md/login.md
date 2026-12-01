@@ -10,39 +10,39 @@
 
 - **Priority:** P1: 7 · P2: 6 · P3: 6 · P4: 3
 - **Layer:** UI: 18 · API: 4
-- **Automation Status:** Candidate: 22
+- **Automation Status:** Automated: 22
 - **Tags:** `@smoke`: 2 · `@regression`: 22 · `@ui`: 18 · `@api`: 4 · `@negative`: 7 · `@boundary`: 2 · `@security`: 8
 
 ## Overview
 
 | ID | Title | Priority | Layer | Tags | Status | Steps |
 |---|---|---|---|---|---|---:|
-| [AUTH-TC-019](#auth-tc-019) | Three consecutive wrong passwords lock the account and the correct password is then refused in the login UI | P1 | UI | `@regression` `@ui` `@security` `@negative` | Candidate | 7 |
-| [AUTH-TC-020](#auth-tc-020) | POST /users/login locks an account after 3 consecutive failures and a successful login resets the count | P1 | API | `@regression` `@api` `@security` `@boundary` | Candidate | 7 |
-| [AUTH-TC-021](#auth-tc-021) | A wrong password for an existing account and an unknown email show the same login error | P1 | UI | `@regression` `@ui` `@security` `@negative` | Candidate | 5 |
-| [AUTH-TC-022](#auth-tc-022) | Sign out removes the token, returns to login and the Back button shows no account data | P1 | UI | `@smoke` `@regression` `@ui` | Candidate | 4 |
-| [AUTH-TC-023](#auth-tc-023) | A token captured before Sign out is rejected by the API after Sign out | P1 | UI | `@regression` `@ui` `@security` | Candidate | 4 |
-| [AUTH-TC-024](#auth-tc-024) | Customer routes opened anonymously redirect to the login page | P1 | UI | `@regression` `@ui` `@security` | Candidate | 1 |
-| [AUTH-TC-025](#auth-tc-025) | POST /users/login returns a token for valid credentials and 401 for wrong, unknown, missing or injected input | P1 | API | `@smoke` `@regression` `@api` `@negative` | Candidate | 9 |
-| [AUTH-TC-026](#auth-tc-026) | GET /users/logout invalidates the token and GET /users/refresh rejects missing or invalid tokens with 401 | P2 | API | `@regression` `@api` `@security` | Candidate | 5 |
-| [AUTH-TC-027](#auth-tc-027) | GET /users/me returns the own profile for a valid token and 401 without a token or with a tampered or malformed token | P2 | API | `@regression` `@api` `@security` | Candidate | 4 |
-| [AUTH-TC-028](#auth-tc-028) | An expired session token is rejected by the API and refreshed on the next navigation | P2 | UI | `@regression` `@ui` | Candidate | 5 |
-| [AUTH-TC-029](#auth-tc-029) | Submitting the empty login form shows both required messages and sends no request | P2 | UI | `@regression` `@ui` `@negative` | Candidate | 2 |
-| [AUTH-TC-030](#auth-tc-030) | The navigation shows Sign in to anonymous users and the customer menu to a logged-in customer | P2 | UI | `@regression` `@ui` | Candidate | 4 |
-| [AUTH-TC-031](#auth-tc-031) | Injection strings in the login form are blocked by the client or rejected with the generic error and never log in | P2 | UI | `@regression` `@ui` `@security` `@negative` | Candidate | 9 |
-| [AUTH-TC-032](#auth-tc-032) | Password length on the login form: 1 and 2 characters are rejected on the client and 3 characters reach the API | P3 | UI | `@regression` `@ui` `@negative` `@boundary` | Candidate | 3 |
-| [AUTH-TC-033](#auth-tc-033) | Email format on the login form: malformed addresses are rejected on the client and addresses without a top-level domain are accepted | P3 | UI | `@regression` `@ui` `@negative` | Candidate | 3 |
-| [AUTH-TC-034](#auth-tc-034) | Login accepts the registered email typed in upper case | P3 | UI | `@regression` `@ui` | Candidate | 3 |
-| [AUTH-TC-035](#auth-tc-035) | A stored token that the API rejects before it expires still leaves Sign in in the navigation and is cleared | P3 | UI | `@regression` `@ui` | Candidate | 3 |
-| [AUTH-TC-036](#auth-tc-036) | Logging in after being redirected from a protected page lands on the account overview | P3 | UI | `@regression` `@ui` | Candidate | 4 |
-| [AUTH-TC-037](#auth-tc-037) | The Forgot your Password and Register your account links on the login page open their pages | P3 | UI | `@regression` `@ui` | Candidate | 4 |
-| [AUTH-TC-038](#auth-tc-038) | The Sign in with Google button has an accessible name and opens the Google OAuth sign-in in a popup | P4 | UI | `@regression` `@ui` | Candidate | 2 |
-| [AUTH-TC-039](#auth-tc-039) | The password show/hide button has an accessible name and works by keyboard and the login error is announced | P4 | UI | `@regression` `@ui` | Candidate | 6 |
-| [AUTH-TC-040](#auth-tc-040) | Opening /auth/login while logged in redirects to the account area | P4 | UI | `@regression` `@ui` | Candidate | 1 |
+| [AUTH-TC-019](#auth-tc-019) | Three consecutive wrong passwords lock the account and the correct password is then refused in the login UI | P1 | UI | `@regression` `@ui` `@security` `@negative` | Automated | 7 |
+| [AUTH-TC-020](#auth-tc-020) | POST /users/login locks an account after 3 consecutive failures and a successful login resets the count | P1 | API | `@regression` `@api` `@security` `@boundary` | Automated | 7 |
+| [AUTH-TC-021](#auth-tc-021) | A wrong password for an existing account and an unknown email show the same login error | P1 | UI | `@regression` `@ui` `@security` `@negative` | Automated | 5 |
+| [AUTH-TC-022](#auth-tc-022) | Sign out removes the token, returns to login and the Back button shows no account data | P1 | UI | `@smoke` `@regression` `@ui` | Automated | 4 |
+| [AUTH-TC-023](#auth-tc-023) | A token captured before Sign out is rejected by the API after Sign out | P1 | UI | `@regression` `@ui` `@security` | Automated | 4 |
+| [AUTH-TC-024](#auth-tc-024) | Customer routes opened anonymously redirect to the login page | P1 | UI | `@regression` `@ui` `@security` | Automated | 1 |
+| [AUTH-TC-025](#auth-tc-025) | POST /users/login returns a token for valid credentials and 401 for wrong, unknown, missing or injected input | P1 | API | `@smoke` `@regression` `@api` `@negative` | Automated | 9 |
+| [AUTH-TC-026](#auth-tc-026) | GET /users/logout invalidates the token and GET /users/refresh rejects missing or invalid tokens with 401 | P2 | API | `@regression` `@api` `@security` | Automated | 5 |
+| [AUTH-TC-027](#auth-tc-027) | GET /users/me returns the own profile for a valid token and 401 without a token or with a tampered or malformed token | P2 | API | `@regression` `@api` `@security` | Automated | 4 |
+| [AUTH-TC-028](#auth-tc-028) | An expired session token is rejected by the API and refreshed on the next navigation | P2 | UI | `@regression` `@ui` | Automated | 5 |
+| [AUTH-TC-029](#auth-tc-029) | Submitting the empty login form shows both required messages and sends no request | P2 | UI | `@regression` `@ui` `@negative` | Automated | 2 |
+| [AUTH-TC-030](#auth-tc-030) | The navigation shows Sign in to anonymous users and the customer menu to a logged-in customer | P2 | UI | `@regression` `@ui` | Automated | 4 |
+| [AUTH-TC-031](#auth-tc-031) | Injection strings in the login form are blocked by the client or rejected with the generic error and never log in | P2 | UI | `@regression` `@ui` `@security` `@negative` | Automated | 9 |
+| [AUTH-TC-032](#auth-tc-032) | Password length on the login form: 1 and 2 characters are rejected on the client and 3 characters reach the API | P3 | UI | `@regression` `@ui` `@negative` `@boundary` | Automated | 3 |
+| [AUTH-TC-033](#auth-tc-033) | Email format on the login form: malformed addresses are rejected on the client and addresses without a top-level domain are accepted | P3 | UI | `@regression` `@ui` `@negative` | Automated | 3 |
+| [AUTH-TC-034](#auth-tc-034) | Login accepts the registered email typed in upper case | P3 | UI | `@regression` `@ui` | Automated | 3 |
+| [AUTH-TC-035](#auth-tc-035) | A stored token that the API rejects before it expires still leaves Sign in in the navigation and is cleared | P3 | UI | `@regression` `@ui` | Automated | 3 |
+| [AUTH-TC-036](#auth-tc-036) | Logging in after being redirected from a protected page lands on the account overview | P3 | UI | `@regression` `@ui` | Automated | 4 |
+| [AUTH-TC-037](#auth-tc-037) | The Forgot your Password and Register your account links on the login page open their pages | P3 | UI | `@regression` `@ui` | Automated | 4 |
+| [AUTH-TC-038](#auth-tc-038) | The Sign in with Google button has an accessible name and opens the Google OAuth sign-in in a popup | P4 | UI | `@regression` `@ui` | Automated | 2 |
+| [AUTH-TC-039](#auth-tc-039) | The password show/hide button has an accessible name and works by keyboard and the login error is announced | P4 | UI | `@regression` `@ui` | Automated | 6 |
+| [AUTH-TC-040](#auth-tc-040) | Opening /auth/login while logged in redirects to the account area | P4 | UI | `@regression` `@ui` | Automated | 1 |
 
 ## <a id="auth-tc-019"></a>AUTH-TC-019: Three consecutive wrong passwords lock the account and the correct password is then refused in the login UI
 
-**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` `@negative` · **Status:** Candidate
+**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` `@negative` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous on /auth/login. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. Account A stays locked after this case.
 
@@ -62,7 +62,7 @@
 
 ## <a id="auth-tc-020"></a>AUTH-TC-020: POST /users/login locks an account after 3 consecutive failures and a successful login resets the count
 
-**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@api` `@security` `@boundary` · **Status:** Candidate
+**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@api` `@security` `@boundary` · **Status:** Automated
 
 **Preconditions:** No authentication. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. Account A stays locked after this case.
 
@@ -82,7 +82,7 @@
 
 ## <a id="auth-tc-021"></a>AUTH-TC-021: A wrong password for an existing account and an unknown email show the same login error
 
-**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` `@negative` · **Status:** Candidate
+**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` `@negative` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous on /auth/login. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. \<unknown-email> is a second fresh qa+\<yyyymmddhhmmssSSS>@example.com value that is never registered.
 
@@ -100,7 +100,7 @@
 
 ## <a id="auth-tc-022"></a>AUTH-TC-022: Sign out removes the token, returns to login and the Back button shows no account data
 
-**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@smoke` `@regression` `@ui` · **Status:** Candidate
+**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@smoke` `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. Browser logged in as account A by storing the access_token from POST /users/login as localStorage auth-token before the first navigation (not through the login UI).
 
@@ -117,7 +117,7 @@
 
 ## <a id="auth-tc-023"></a>AUTH-TC-023: A token captured before Sign out is rejected by the API after Sign out
 
-**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` · **Status:** Candidate
+**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` · **Status:** Automated
 
 **Preconditions:** Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. Browser logged in as account A by storing the access_token from POST /users/login as localStorage auth-token before the first navigation (not through the login UI); \<token> is that access_token. All steps run within 4 minutes of the login (the token lives 5 minutes).
 
@@ -134,7 +134,7 @@
 
 ## <a id="auth-tc-024"></a>AUTH-TC-024: Customer routes opened anonymously redirect to the login page
 
-**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` · **Status:** Candidate
+**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous (no auth-token in localStorage).
 
@@ -142,13 +142,13 @@
 |---:|---|---|---|
 | 1 | Navigate to the customer route | One variant per iteration: (a) /account; (b) /account/profile; (c) /account/invoices; (d) /account/favorites; (e) /account/messages | URL changes to /auth/login; heading 'Login' is visible; link nav-sign-in is visible; button nav-menu is not present |
 
-**Notes:** AUTH-IDEA-029. All 5 routes confirmed live 2026-11-25. The redirect URL carries no return parameter; where the user lands after logging in is AUTH-TC-036.
+**Notes:** AUTH-IDEA-029. All 5 routes confirmed live 2026-11-25. The redirect URL carries no return parameter; where the user lands after logging in is AUTH-TC-036. \[Automation] tests: (a), (b), (c), (d), (e); failing: none
 
 [Back to overview](#overview)
 
 ## <a id="auth-tc-025"></a>AUTH-TC-025: POST /users/login returns a token for valid credentials and 401 for wrong, unknown, missing or injected input
 
-**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@smoke` `@regression` `@api` `@negative` · **Status:** Candidate
+**Priority:** P1 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@smoke` `@regression` `@api` `@negative` · **Status:** Automated
 
 **Preconditions:** No authentication. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. \<unknown-email> is a second fresh qa+\<yyyymmddhhmmssSSS>@example.com value that is never registered. \<sqli> is the 11-character string ' OR '1'='1 (apostrophe, space, OR, space, apostrophe, 1, apostrophe, equals sign, apostrophe, 1).
 
@@ -170,7 +170,7 @@
 
 ## <a id="auth-tc-026"></a>AUTH-TC-026: GET /users/logout invalidates the token and GET /users/refresh rejects missing or invalid tokens with 401
 
-**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@api` `@security` · **Status:** Candidate
+**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@api` `@security` · **Status:** Automated
 
 **Preconditions:** No authentication. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. \<token> is body.access_token from POST /users/login with account A's credentials, sent in this run less than 4 minutes before step 1.
 
@@ -182,13 +182,13 @@
 | 4 | Send GET /users/refresh | Header Authorization: Bearer \<token> (logged out in step 2) | Status 401; body.message is 'Token is not valid' |
 | 5 | Send GET /users/refresh | No Authorization header | Status 401 |
 
-**Notes:** AUTH-IDEA-030 (answer 1a, 2026-11-25: the API step showing that GET /users/logout works) and AUTH-IDEA-035 (answer 5a, 2026-11-25: GET /users/refresh without a token must return 401). Live 2026-11-25: steps 1 to 4 pass; step 5 returned 500 {message: 'Server Error'}, so it fails today - suspected product bug (the app sends this call on every anonymous redirect to /auth/login and after Sign out). Step 5 does not depend on steps 1 to 4.
+**Notes:** AUTH-IDEA-030 (answer 1a, 2026-11-25: the API step showing that GET /users/logout works) and AUTH-IDEA-035 (answer 5a, 2026-11-25: GET /users/refresh without a token must return 401). Live 2026-11-25: steps 1 to 4 pass; step 5 returned 500 {message: 'Server Error'}, so it fails today - suspected product bug (the app sends this call on every anonymous redirect to /auth/login and after Sign out). Step 5 does not depend on steps 1 to 4. \[Automation] tests: (steps 1-4), (step 5); failing: (step 5) suspected product bug
 
 [Back to overview](#overview)
 
 ## <a id="auth-tc-027"></a>AUTH-TC-027: GET /users/me returns the own profile for a valid token and 401 without a token or with a tampered or malformed token
 
-**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@api` `@security` · **Status:** Candidate
+**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@api` `@security` · **Status:** Automated
 
 **Preconditions:** No authentication. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'); \<account-id> is body.id of that register response. Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. \<token> is body.access_token from POST /users/login with account A's credentials, sent in this run. \<tampered-token> is \<token> with the first character after the second '.' (the signature) replaced by a different base64url character.
 
@@ -205,7 +205,7 @@
 
 ## <a id="auth-tc-028"></a>AUTH-TC-028: An expired session token is rejected by the API and refreshed on the next navigation
 
-**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. Browser logged in as account A by storing the access_token from POST /users/login as localStorage auth-token before the first navigation (not through the login UI); \<token> is that access_token and \<exp> is its decoded 'exp' claim (iat + 300 s). Long-running: the case waits more than 5 minutes in real time.
 
@@ -223,7 +223,7 @@
 
 ## <a id="auth-tc-029"></a>AUTH-TC-029: Submitting the empty login form shows both required messages and sends no request
 
-**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@negative` · **Status:** Candidate
+**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@negative` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous.
 
@@ -238,7 +238,7 @@
 
 ## <a id="auth-tc-030"></a>AUTH-TC-030: The navigation shows Sign in to anonymous users and the customer menu to a logged-in customer
 
-**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. \<token> is body.access_token from POST /users/login with account A's credentials, sent in this run.
 
@@ -255,7 +255,7 @@
 
 ## <a id="auth-tc-031"></a>AUTH-TC-031: Injection strings in the login form are blocked by the client or rejected with the generic error and never log in
 
-**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` `@negative` · **Status:** Candidate
+**Priority:** P2 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@security` `@negative` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous on /auth/login. \<unknown-email> is a fresh qa+\<yyyymmddhhmmssSSS>@example.com value that is never registered. \<sqli> is the 11-character string ' OR '1'='1 (apostrophe, space, OR, space, apostrophe, 1, apostrophe, equals sign, apostrophe, 1). A page dialog listener records every JavaScript dialog.
 
@@ -277,7 +277,7 @@
 
 ## <a id="auth-tc-032"></a>AUTH-TC-032: Password length on the login form: 1 and 2 characters are rejected on the client and 3 characters reach the API
 
-**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@negative` `@boundary` · **Status:** Candidate
+**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@negative` `@boundary` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous on /auth/login. \<unknown-email> is a fresh qa+\<yyyymmddhhmmssSSS>@example.com value that is never registered.
 
@@ -287,13 +287,13 @@
 | 2 | Type into textbox 'Password \*' (data-test password) | One variant per iteration: (a) a (1 character, min-2); (b) ab (2 characters, min-1); (c) abc (3 characters, min) | Textbox 'Password \*' contains (a) 1 (b) 2 (c) 3 characters |
 | 3 | Click button 'Login' (data-test login-submit) | - | (a) and (b): password-error text is 'Password length is invalid', no POST /users/login request is sent and URL remains /auth/login; (c): password-error is not shown, POST /users/login returns 401 and login-error text is 'Invalid email or password' |
 
-**Notes:** AUTH-IDEA-038. Confirmed live 2026-11-25. Documents the current client rule: minimum 3 characters at login versus 8 at registration (exploration open question 5 is still open; this case asserts today's rule).
+**Notes:** AUTH-IDEA-038. Confirmed live 2026-11-25. Documents the current client rule: minimum 3 characters at login versus 8 at registration (exploration open question 5 is still open; this case asserts today's rule). \[Automation] tests: (a), (b), (c); failing: none
 
 [Back to overview](#overview)
 
 ## <a id="auth-tc-033"></a>AUTH-TC-033: Email format on the login form: malformed addresses are rejected on the client and addresses without a top-level domain are accepted
 
-**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@negative` · **Status:** Candidate
+**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` `@negative` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous on /auth/login.
 
@@ -303,13 +303,13 @@
 | 2 | Type into textbox 'Email address \*' (data-test email) | One variant per iteration: (a) plainaddress; (b) @example.com; (c) user@; (d) user@@example.com; (e) a b@example.com; (f) qa+\<yyyymmddhhmmssSSS>@b (no top-level domain, like a@b); (g) qa+\<yyyymmddhhmmssSSS>@b.c (like a@b.c) | Textbox 'Email address \*' has the entered value |
 | 3 | Click button 'Login' (data-test login-submit) | - | (a) to (e): email-error text is 'Email format is invalid', no POST /users/login request is sent and URL remains /auth/login; (f) and (g): email-error is not shown, POST /users/login returns 401 and login-error text is 'Invalid email or password' |
 
-**Notes:** AUTH-IDEA-039. Human decision 2026-11-25 (answer 8a): an address without a top-level domain (like a@b) is accepted. All variants confirmed live 2026-11-25 (with a@b and a@b.c for (f) and (g)). (f) and (g) use unique local parts so that a shared account someone else registered (and possibly locked) cannot change the result.
+**Notes:** AUTH-IDEA-039. Human decision 2026-11-25 (answer 8a): an address without a top-level domain (like a@b) is accepted. All variants confirmed live 2026-11-25 (with a@b and a@b.c for (f) and (g)). (f) and (g) use unique local parts so that a shared account someone else registered (and possibly locked) cannot change the result. \[Automation] tests: (a), (b), (c), (d), (e), (f), (g); failing: none
 
 [Back to overview](#overview)
 
 ## <a id="auth-tc-034"></a>AUTH-TC-034: Login accepts the registered email typed in upper case
 
-**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous on /auth/login. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC.
 
@@ -325,7 +325,7 @@
 
 ## <a id="auth-tc-035"></a>AUTH-TC-035: A stored token that the API rejects before it expires still leaves Sign in in the navigation and is cleared
 
-**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. \<token> is body.access_token from POST /users/login with account A's credentials, then invalidated by GET /users/logout with Authorization: Bearer \<token> (200). All steps run within 4 minutes of the login, so \<token> is rejected but not yet expired.
 
@@ -341,7 +341,7 @@
 
 ## <a id="auth-tc-036"></a>AUTH-TC-036: Logging in after being redirected from a protected page lands on the account overview
 
-**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous. Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC.
 
@@ -358,7 +358,7 @@
 
 ## <a id="auth-tc-037"></a>AUTH-TC-037: The Forgot your Password and Register your account links on the login page open their pages
 
-**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P3 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous.
 
@@ -375,7 +375,7 @@
 
 ## <a id="auth-tc-038"></a>AUTH-TC-038: The Sign in with Google button has an accessible name and opens the Google OAuth sign-in in a popup
 
-**Priority:** P4 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P4 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous.
 
@@ -390,7 +390,7 @@
 
 ## <a id="auth-tc-039"></a>AUTH-TC-039: The password show/hide button has an accessible name and works by keyboard and the login error is announced
 
-**Priority:** P4 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P4 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Browser is anonymous on /auth/login. \<unknown-email> is a fresh qa+\<yyyymmddhhmmssSSS>@example.com value that is never registered.
 
@@ -409,7 +409,7 @@
 
 ## <a id="auth-tc-040"></a>AUTH-TC-040: Opening /auth/login while logged in redirects to the account area
 
-**Priority:** P4 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Candidate
+**Priority:** P4 · **Type:** Functional · **Module/Feature:** AUTH / Login · **Tags:** `@regression` `@ui` · **Status:** Automated
 
 **Preconditions:** Account A created in this run by POST /users/register with the default registration payload (first_name 'Test', last_name 'Customer', dob \<today-30y>, phone '0612345678', NL address 1234AB 42, email \<unique-email>, password 'Abcdef1!x'). Account policy (human decision 2026-11-19): 1 account per run (more with --repeat-each), \<unique-email> = qa+\<yyyymmddhhmmssSSS>@example.com; do not run around the daily data reset at about 06:00 UTC. Browser logged in as account A by storing the access_token from POST /users/login as localStorage auth-token before the first navigation (not through the login UI).
 
