@@ -1,0 +1,73 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:            # the "Run workflow" button in the Actions tab
+
+# One run at a time, so two runs never hit the shared demo site together.
+concurrency:
+  group: tests
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Typecheck, lint, test-case views
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run cases:md -- --check     # fails if a test-case .md is out of date
+
+  e2e:
+    name: Playwright (setup, ui, api)
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      CUSTOMER_EMAIL: ${{ secrets.CUSTOMER_EMAIL }}
+      CUSTOMER_PASSWORD: ${{ secrets.CUSTOMER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run tests
+        run: npx playwright test
+
+      # These run even when tests fail (they will, because of the known bugs).
+      - name: Locator triage
+        if: always()
+        continue-on-error: true
+        run: npm run triage:locators
+      - name: Build single-file Allure report
+        if: always()
+        continue-on-error: true
+        run: npm run report:run
+
+      - name: Upload reports and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-${{ github.run_number }}
+          path: |
+            allure/runs/*.html
+            allure/triage/locators.md
+            allure/results/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
