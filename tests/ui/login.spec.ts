@@ -1,12 +1,13 @@
 import { expect, test } from '../../fixtures';
-import { AccountPage, ForgotPasswordPage, LoginPage, ProfilePage } from '../../pages';
+import { AccountPage, ForgotPasswordPage, LoginPage, ProfilePage, RegisterPage } from '../../pages';
 import type { ErrorBody, MessageBody } from '../../utils/api';
 import { caseMeta } from '../../utils/allure';
 import { relativeDateWindow } from '../../utils/dates';
 import { recordDialogs } from '../../utils/dialogs';
 import { env } from '../../utils/env';
-import { buildRegisterPayload, registrationData, uniqueEmail } from '../../utils/factories';
+import { buildRegisterPayload, uniqueEmail } from '../../utils/factories';
 import { decodeJwtPayload, type ToolshopJwtClaims } from '../../utils/jwt';
+import { ofLength, urlEndsWith } from '../../utils/matchers';
 import { trackApiCalls, waitForApiResponse } from '../../utils/network';
 import {
   loginWithToken,
@@ -15,39 +16,31 @@ import {
   TOKEN_EXPIRY_TEST_TIMEOUT_MS,
   waitForTokenExpiry,
 } from '../../utils/session';
+import { appTexts, displayName, injection, loginData, registrationData } from '../../utils/test-data';
 
 /**
  * Login, logout and session (/auth/login, nav menu, customer routes), UI cases.
  * Source of truth: docs/test-cases/csv/login.csv. API cases are in login.api.spec.ts.
+ * Test data and expected app texts come from test-data/ through utils/ (ADR 015).
  *
  * Every account is a throwaway account created by the test (ADR 007, ADR 012). No case uses the
  * .env demo credentials, so the trace-off rule of conventions section 9 does not apply.
  */
 
-const LOGIN_URL = new RegExp(`${LoginPage.path}$`);
-const ACCOUNT_URL = new RegExp(`${AccountPage.path}$`);
-const PROFILE_URL = new RegExp(`${ProfilePage.path}$`);
-const FORGOT_PASSWORD_URL = new RegExp(`${ForgotPasswordPage.path}$`);
-const REGISTER_URL = /\/auth\/register$/;
-/** AUTH-TC-038: redirect_uri=https://api.practicesoftwaretesting.com/auth/cb/google/ (host from API_URL). */
-const GOOGLE_CALLBACK_URL = new URL('/auth/cb/google/', env.apiUrl).href;
+const LOGIN_URL = urlEndsWith(LoginPage.path);
+const ACCOUNT_URL = urlEndsWith(AccountPage.path);
+const PROFILE_URL = urlEndsWith(ProfilePage.path);
+const FORGOT_PASSWORD_URL = urlEndsWith(ForgotPasswordPage.path);
+const REGISTER_URL = urlEndsWith(RegisterPage.path);
+/** AUTH-TC-038: the redirect_uri is the API's Google callback (host from API_URL). */
+const GOOGLE_CALLBACK_URL = new URL(loginData.googleOAuth.callbackPath, env.apiUrl).href;
 
-const WRONG_PASSWORD = 'wrongpass1';
-const INVALID_CREDENTIALS = 'Invalid email or password';
-const ACCOUNT_LOCKED = 'Account locked, too many failed attempts. Please contact the administrator.';
-const INVALID_EMAIL_FORMAT = 'Email format is invalid';
-/** <sqli>: the 11-character string ' OR '1'='1 */
-const SQLI = "' OR '1'='1";
-/** The 7-character string admin'-- */
-const SQL_COMMENT_EMAIL = "admin'--";
-/** 25 characters */
-const SCRIPT_TAG = '<script>alert(1)</script>';
-const USER_NAME = `${registrationData.person.firstName} ${registrationData.person.lastName}`;
-
-/** "Textbox 'Password *' contains N characters" */
-function ofLength(length: number): RegExp {
-  return new RegExp(`^.{${length}}$`);
-}
+const { wrongPassword } = loginData;
+const loginTexts = appTexts.loginPage;
+const userMenuTexts = appTexts.navMenu.userMenu;
+const person = registrationData.person;
+const userName = displayName(person);
+const cases = loginData.cases;
 
 test('AUTH-TC-019 Three consecutive wrong passwords lock the account and the correct password is then refused in the login UI', { tag: ['@regression', '@ui', '@security', '@negative'], annotation: caseMeta({ priority: 'P1' }) }, async ({ page, loginPage, usersApi }) => {
   // Register plus four UI login calls on the shared demo; API calls took up to 17 s in parallel runs
@@ -69,8 +62,8 @@ test('AUTH-TC-019 Three consecutive wrong passwords lock the account and the cor
   });
 
   await test.step("Type into textbox 'Password *' (data-test password)", async () => {
-    await loginPage.password.fill(WRONG_PASSWORD);
-    await expect(loginPage.password).toHaveValue(ofLength(10));
+    await loginPage.password.fill(wrongPassword);
+    await expect(loginPage.password).toHaveValue(ofLength(wrongPassword.length));
   });
 
   for (const action of [
@@ -81,22 +74,22 @@ test('AUTH-TC-019 Three consecutive wrong passwords lock the account and the cor
     await test.step(action, async () => {
       const response = await loginPage.submitAndWaitForResponse();
       expect(response.status()).toBe(401);
-      await expect(loginPage.loginError).toHaveText(INVALID_CREDENTIALS);
+      await expect(loginPage.loginError).toHaveText(loginTexts.invalidCredentials);
       await expect(page).toHaveURL(LOGIN_URL);
     });
   }
 
   await test.step("Replace the value of textbox 'Password *' (data-test password)", async () => {
     await loginPage.password.fill(account.password);
-    await expect(loginPage.password).toHaveValue(ofLength(9));
+    await expect(loginPage.password).toHaveValue(ofLength(account.password.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const response = await loginPage.submitAndWaitForResponse();
     expect(response.status()).toBe(423);
     const body = (await response.json()) as ErrorBody;
-    expect(body.error).toBe(ACCOUNT_LOCKED);
-    await expect(loginPage.loginError).toHaveText(ACCOUNT_LOCKED);
+    expect(body.error).toBe(appTexts.usersApi.accountLocked);
+    await expect(loginPage.loginError).toHaveText(appTexts.usersApi.accountLocked);
     await expect(page).toHaveURL(LOGIN_URL);
     await expect.poll(() => readAuthToken(page)).toBeNull();
   });
@@ -120,14 +113,14 @@ test('AUTH-TC-021 A wrong password for an existing account and an unknown email 
   });
 
   await test.step("Type into textbox 'Password *' (data-test password)", async () => {
-    await loginPage.password.fill(WRONG_PASSWORD);
-    await expect(loginPage.password).toHaveValue(ofLength(10));
+    await loginPage.password.fill(wrongPassword);
+    await expect(loginPage.password).toHaveValue(ofLength(wrongPassword.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const response = await loginPage.submitAndWaitForResponse();
     expect(response.status()).toBe(401);
-    await expect(loginPage.loginError).toHaveText(INVALID_CREDENTIALS);
+    await expect(loginPage.loginError).toHaveText(loginTexts.invalidCredentials);
     await expect(page).toHaveURL(LOGIN_URL);
     await expect.poll(() => readAuthToken(page)).toBeNull();
   });
@@ -140,7 +133,7 @@ test('AUTH-TC-021 A wrong password for an existing account and an unknown email 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const response = await loginPage.submitAndWaitForResponse();
     expect(response.status()).toBe(401);
-    await expect(loginPage.loginError).toHaveText(INVALID_CREDENTIALS);
+    await expect(loginPage.loginError).toHaveText(loginTexts.invalidCredentials);
     await expect(page).toHaveURL(LOGIN_URL);
     await expect.poll(() => readAuthToken(page)).toBeNull();
   });
@@ -163,7 +156,7 @@ test('AUTH-TC-022 Sign out removes the token, returns to login and the Back butt
     await accountPage.goto();
     await expect(accountPage.heading).toBeVisible();
     await userLoaded;
-    await expect(navMenu.userMenuButton).toHaveText(USER_NAME);
+    await expect(navMenu.userMenuButton).toHaveText(userName);
   });
 
   await test.step('Click button nav-menu (data-test nav-menu)', async () => {
@@ -189,7 +182,7 @@ test('AUTH-TC-022 Sign out removes the token, returns to login and the Back butt
     await expect(page).toHaveURL(LOGIN_URL);
     await expect(loginPage.heading).toBeVisible();
     await expect(accountPage.heading).toBeHidden();
-    await expect(page.getByText(USER_NAME)).toHaveCount(0);
+    await expect(page.getByText(userName)).toHaveCount(0);
     await expect(navMenu.signInLink).toBeVisible();
   });
 });
@@ -227,26 +220,18 @@ test('AUTH-TC-023 A token captured before Sign out is rejected by the API after 
     const response = await usersApi.me(token);
     expect(response.status()).toBe(401);
     const body = (await response.json()) as MessageBody;
-    expect(body.message).toBe('Unauthorized');
+    expect(body.message).toBe(appTexts.usersApi.unauthorized);
   });
 });
 
 /**
- * AUTH-TC-024 variants (ADR 008): the CSV letters, one customer route each.
- * Readiness wait in the test: an anonymous customer route redirects to /auth/login only after
- * GET /users/me (401) and GET /users/refresh (500 today, AUTH-TC-026 step 5) have returned. Both took
- * longer than 5 s on the shared demo (repeat run 2026-12-01), so the URL is asserted after that call.
+ * AUTH-TC-024 variants (ADR 008): the CSV letters, one customer route each (login.json, routes from
+ * pages/routes.ts). Readiness wait in the test: an anonymous customer route redirects to /auth/login
+ * only after GET /users/me (401) and GET /users/refresh (500 today, AUTH-TC-026 step 5) have returned.
+ * Both took longer than 5 s on the shared demo (repeat run 2026-12-01), so the URL is asserted after that call.
  */
-const TC024_VARIANTS = [
-  { key: 'a', path: '/account' },
-  { key: 'b', path: '/account/profile' },
-  { key: 'c', path: '/account/invoices' },
-  { key: 'd', path: '/account/favorites' },
-  { key: 'e', path: '/account/messages' },
-] as const;
-
-for (const variant of TC024_VARIANTS) {
-  test(`AUTH-TC-024 (${variant.key}) Customer routes opened anonymously redirect to the login page: ${variant.path}`, { tag: ['@regression', '@ui', '@security'], annotation: caseMeta({ priority: 'P1' }) }, async ({ page, loginPage, navMenu }) => {
+for (const variant of cases['AUTH-TC-024'].variants) {
+  test(`AUTH-TC-024 (${variant.key}) Customer routes opened anonymously redirect to the login page: ${variant.label}`, { tag: ['@regression', '@ui', '@security'], annotation: caseMeta({ priority: 'P1' }) }, async ({ page, loginPage, navMenu }) => {
     await test.step('Navigate to the customer route', async () => {
       const redirectDecided = waitForApiResponse(page, 'GET', '/users/refresh');
       await page.goto(variant.path);
@@ -281,7 +266,7 @@ test('AUTH-TC-028 An expired session token is rejected by the API and refreshed 
     await accountPage.goto();
     await expect(accountPage.heading).toBeVisible();
     await userLoaded;
-    await expect(navMenu.userMenuButton).toHaveText(USER_NAME);
+    await expect(navMenu.userMenuButton).toHaveText(userName);
   });
 
   await test.step('Stay on /account until the current UTC time is past <exp>', async () => {
@@ -293,7 +278,7 @@ test('AUTH-TC-028 An expired session token is rejected by the API and refreshed 
     const response = await usersApi.me(token);
     expect(response.status()).toBe(401);
     const body = (await response.json()) as MessageBody;
-    expect(body.message).toBe('Unauthorized');
+    expect(body.message).toBe(appTexts.usersApi.unauthorized);
   });
 
   await test.step('Click button nav-menu (data-test nav-menu)', async () => {
@@ -307,7 +292,7 @@ test('AUTH-TC-028 An expired session token is rejected by the API and refreshed 
     expect((await refresh).status()).toBe(200);
     await expect(page).toHaveURL(PROFILE_URL);
     await expect(profilePage.heading).toBeVisible();
-    await expect(profilePage.firstName).toHaveValue(registrationData.person.firstName);
+    await expect(profilePage.firstName).toHaveValue(person.firstName);
     await expect
       .poll(async () => {
         const current = await readAuthToken(page);
@@ -330,8 +315,8 @@ test('AUTH-TC-029 Submitting the empty login form shows both required messages a
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const loginCalls = trackApiCalls(page, 'POST', '/users/login');
     await loginPage.submitButton.click();
-    await expect(loginPage.emailError).toHaveText('Email is required');
-    await expect(loginPage.passwordError).toHaveText('Password is required');
+    await expect(loginPage.emailError).toHaveText(loginTexts.required.email);
+    await expect(loginPage.passwordError).toHaveText(loginTexts.required.password);
     await expect(page).toHaveURL(LOGIN_URL);
     expect(loginCalls.requests).toHaveLength(0);
   });
@@ -351,7 +336,7 @@ test('AUTH-TC-030 The navigation shows Sign in to anonymous users and the custom
   await test.step('Navigate to /', async () => {
     await page.goto('/');
     await expect(navMenu.signInLink).toBeVisible();
-    await expect(navMenu.signInLink).toHaveText('Sign in');
+    await expect(navMenu.signInLink).toHaveText(appTexts.navMenu.signIn);
     await expect(navMenu.userMenuButton).toHaveCount(0);
   });
 
@@ -365,19 +350,19 @@ test('AUTH-TC-030 The navigation shows Sign in to anonymous users and the custom
     const userLoaded = waitForApiResponse(page, 'GET', '/users/me', { status: 200 });
     await page.reload();
     await userLoaded;
-    await expect(navMenu.userMenuButton).toHaveText(USER_NAME);
+    await expect(navMenu.userMenuButton).toHaveText(userName);
     await expect(navMenu.signInLink).toHaveCount(0);
   });
 
   await test.step('Click button nav-menu (data-test nav-menu)', async () => {
     await navMenu.userMenuButton.click();
     for (const [link, text] of [
-      [navMenu.myAccountLink, 'My account'],
-      [navMenu.myFavoritesLink, 'My favorites'],
-      [navMenu.myProfileLink, 'My profile'],
-      [navMenu.myInvoicesLink, 'My invoices'],
-      [navMenu.myMessagesLink, 'My messages'],
-      [navMenu.signOutLink, 'Sign out'],
+      [navMenu.myAccountLink, userMenuTexts.myAccount],
+      [navMenu.myFavoritesLink, userMenuTexts.myFavorites],
+      [navMenu.myProfileLink, userMenuTexts.myProfile],
+      [navMenu.myInvoicesLink, userMenuTexts.myInvoices],
+      [navMenu.myMessagesLink, userMenuTexts.myMessages],
+      [navMenu.signOutLink, userMenuTexts.signOut],
     ] as const) {
       await expect(link).toBeVisible();
       await expect(link).toHaveText(text);
@@ -395,32 +380,32 @@ test('AUTH-TC-031 Injection strings in the login form are blocked by the client 
   });
 
   await test.step("Type into textbox 'Email address *' (data-test email)", async () => {
-    await loginPage.email.fill(SQLI);
-    await expect(loginPage.email).toHaveValue(SQLI);
+    await loginPage.email.fill(injection.sqli);
+    await expect(loginPage.email).toHaveValue(injection.sqli);
   });
 
   await test.step("Type into textbox 'Password *' (data-test password)", async () => {
-    await loginPage.password.fill(SQLI);
-    await expect(loginPage.password).toHaveValue(ofLength(11));
+    await loginPage.password.fill(injection.sqli);
+    await expect(loginPage.password).toHaveValue(ofLength(injection.sqli.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const loginCalls = trackApiCalls(page, 'POST', '/users/login');
     await loginPage.submitButton.click();
-    await expect(loginPage.emailError).toHaveText(INVALID_EMAIL_FORMAT);
+    await expect(loginPage.emailError).toHaveText(loginTexts.invalidEmailFormat);
     expect(loginCalls.requests).toHaveLength(0);
     await expect(page).toHaveURL(LOGIN_URL);
   });
 
   await test.step("Replace the value of textbox 'Email address *' (data-test email)", async () => {
-    await loginPage.email.fill(SQL_COMMENT_EMAIL);
-    await expect(loginPage.email).toHaveValue(SQL_COMMENT_EMAIL);
+    await loginPage.email.fill(injection.sqlCommentEmail);
+    await expect(loginPage.email).toHaveValue(injection.sqlCommentEmail);
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const loginCalls = trackApiCalls(page, 'POST', '/users/login');
     await loginPage.submitButton.click();
-    await expect(loginPage.emailError).toHaveText(INVALID_EMAIL_FORMAT);
+    await expect(loginPage.emailError).toHaveText(loginTexts.invalidEmailFormat);
     expect(loginCalls.requests).toHaveLength(0);
     await expect(page).toHaveURL(LOGIN_URL);
   });
@@ -434,36 +419,31 @@ test('AUTH-TC-031 Injection strings in the login form are blocked by the client 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const response = await loginPage.submitAndWaitForResponse();
     expect(response.status()).toBe(401);
-    await expect(loginPage.loginError).toHaveText(INVALID_CREDENTIALS);
+    await expect(loginPage.loginError).toHaveText(loginTexts.invalidCredentials);
     await expect(page).toHaveURL(LOGIN_URL);
     await expect.poll(() => readAuthToken(page)).toBeNull();
   });
 
   await test.step("Replace the value of textbox 'Password *' (data-test password)", async () => {
-    await loginPage.password.fill(SCRIPT_TAG);
-    await expect(loginPage.password).toHaveValue(ofLength(25));
+    await loginPage.password.fill(injection.scriptTag);
+    await expect(loginPage.password).toHaveValue(ofLength(injection.scriptTag.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const response = await loginPage.submitAndWaitForResponse();
     expect(response.status()).toBe(401);
-    await expect(loginPage.loginError).toHaveText(INVALID_CREDENTIALS);
+    await expect(loginPage.loginError).toHaveText(loginTexts.invalidCredentials);
     await expect(page).toHaveURL(LOGIN_URL);
     await expect.poll(() => readAuthToken(page)).toBeNull();
     expect(dialogs.messages).toEqual([]);
   });
 });
 
-/** AUTH-TC-032 variants (ADR 008), CSV letters. (a) and (b) are rejected on the client, (c) reaches the API. */
-const TC032_REJECTED_VARIANTS = [
-  { key: 'a', password: 'a' },
-  { key: 'b', password: 'ab' },
-] as const;
-const TC032_ACCEPTED_VARIANTS = [{ key: 'c', password: 'abc' }] as const;
+/** AUTH-TC-032 variants (ADR 008), CSV letters (login.json). (a) and (b) are rejected on the client, (c) reaches the API. */
 const TC032_TITLE = 'Password length on the login form: 1 and 2 characters are rejected on the client and 3 characters reach the API';
 
-for (const variant of TC032_REJECTED_VARIANTS) {
-  test(`AUTH-TC-032 (${variant.key}) ${TC032_TITLE}: ${variant.password}`, { tag: ['@regression', '@ui', '@negative', '@boundary'], annotation: caseMeta({ priority: 'P3' }) }, async ({ page, loginPage }) => {
+for (const variant of cases['AUTH-TC-032'].rejected) {
+  test(`AUTH-TC-032 (${variant.key}) ${TC032_TITLE}: ${variant.label}`, { tag: ['@regression', '@ui', '@negative', '@boundary'], annotation: caseMeta({ priority: 'P3' }) }, async ({ page, loginPage }) => {
     const unknownEmail = uniqueEmail();
 
     await test.step('Precondition: /auth/login is open', async () => {
@@ -484,15 +464,15 @@ for (const variant of TC032_REJECTED_VARIANTS) {
     await test.step("Click button 'Login' (data-test login-submit)", async () => {
       const loginCalls = trackApiCalls(page, 'POST', '/users/login');
       await loginPage.submitButton.click();
-      await expect(loginPage.passwordError).toHaveText('Password length is invalid');
+      await expect(loginPage.passwordError).toHaveText(loginTexts.passwordLengthInvalid);
       expect(loginCalls.requests).toHaveLength(0);
       await expect(page).toHaveURL(LOGIN_URL);
     });
   });
 }
 
-for (const variant of TC032_ACCEPTED_VARIANTS) {
-  test(`AUTH-TC-032 (${variant.key}) ${TC032_TITLE}: ${variant.password}`, { tag: ['@regression', '@ui', '@negative', '@boundary'], annotation: caseMeta({ priority: 'P3' }) }, async ({ loginPage }) => {
+for (const variant of cases['AUTH-TC-032'].accepted) {
+  test(`AUTH-TC-032 (${variant.key}) ${TC032_TITLE}: ${variant.label}`, { tag: ['@regression', '@ui', '@negative', '@boundary'], annotation: caseMeta({ priority: 'P3' }) }, async ({ loginPage }) => {
     const unknownEmail = uniqueEmail();
 
     await test.step('Precondition: /auth/login is open', async () => {
@@ -514,39 +494,28 @@ for (const variant of TC032_ACCEPTED_VARIANTS) {
       const response = await loginPage.submitAndWaitForResponse();
       await expect(loginPage.passwordError).toBeHidden();
       expect(response.status()).toBe(401);
-      await expect(loginPage.loginError).toHaveText(INVALID_CREDENTIALS);
+      await expect(loginPage.loginError).toHaveText(loginTexts.invalidCredentials);
     });
   });
 }
 
-/** AUTH-TC-033 variants (ADR 008), CSV letters. (a) to (e) are rejected on the client. */
-const TC033_REJECTED_VARIANTS = [
-  { key: 'a', email: 'plainaddress' },
-  { key: 'b', email: '@example.com' },
-  { key: 'c', email: 'user@' },
-  { key: 'd', email: 'user@@example.com' },
-  { key: 'e', email: 'a b@example.com' },
-] as const;
 /**
- * (f) and (g) are accepted. They use a unique local part (computed in the test) with the domain
- * `b` (no top-level domain, like a@b) or `b.c` (like a@b.c).
+ * AUTH-TC-033 variants (ADR 008), CSV letters (login.json). (a) to (e) are rejected on the client.
+ * (f) and (g) are accepted: a unique email (computed in the test) with the domain `b` (no top-level
+ * domain, like a@b) or `b.c` (like a@b.c).
  */
-const TC033_ACCEPTED_VARIANTS = [
-  { key: 'f', label: 'qa+<yyyymmddhhmmssSSS>@b', domain: 'b' },
-  { key: 'g', label: 'qa+<yyyymmddhhmmssSSS>@b.c', domain: 'b.c' },
-] as const;
 const TC033_TITLE = 'Email format on the login form: malformed addresses are rejected on the client and addresses without a top-level domain are accepted';
 
-for (const variant of TC033_REJECTED_VARIANTS) {
-  test(`AUTH-TC-033 (${variant.key}) ${TC033_TITLE}: ${variant.email}`, { tag: ['@regression', '@ui', '@negative'], annotation: caseMeta({ priority: 'P3' }) }, async ({ page, loginPage }) => {
+for (const variant of cases['AUTH-TC-033'].rejected) {
+  test(`AUTH-TC-033 (${variant.key}) ${TC033_TITLE}: ${variant.label}`, { tag: ['@regression', '@ui', '@negative'], annotation: caseMeta({ priority: 'P3' }) }, async ({ page, loginPage }) => {
     await test.step('Precondition: /auth/login is open', async () => {
       await loginPage.goto();
       await expect(loginPage.heading).toBeVisible();
     });
 
     await test.step("Type into textbox 'Password *' (data-test password)", async () => {
-      await loginPage.password.fill(WRONG_PASSWORD);
-      await expect(loginPage.password).toHaveValue(ofLength(10));
+      await loginPage.password.fill(wrongPassword);
+      await expect(loginPage.password).toHaveValue(ofLength(wrongPassword.length));
     });
 
     await test.step("Type into textbox 'Email address *' (data-test email)", async () => {
@@ -557,16 +526,16 @@ for (const variant of TC033_REJECTED_VARIANTS) {
     await test.step("Click button 'Login' (data-test login-submit)", async () => {
       const loginCalls = trackApiCalls(page, 'POST', '/users/login');
       await loginPage.submitButton.click();
-      await expect(loginPage.emailError).toHaveText(INVALID_EMAIL_FORMAT);
+      await expect(loginPage.emailError).toHaveText(loginTexts.invalidEmailFormat);
       expect(loginCalls.requests).toHaveLength(0);
       await expect(page).toHaveURL(LOGIN_URL);
     });
   });
 }
 
-for (const variant of TC033_ACCEPTED_VARIANTS) {
+for (const variant of cases['AUTH-TC-033'].accepted) {
   test(`AUTH-TC-033 (${variant.key}) ${TC033_TITLE}: ${variant.label}`, { tag: ['@regression', '@ui', '@negative'], annotation: caseMeta({ priority: 'P3' }) }, async ({ loginPage }) => {
-    const email = uniqueEmail().replace(/@example\.com$/, `@${variant.domain}`);
+    const email = uniqueEmail({ domain: variant.domain });
 
     await test.step('Precondition: /auth/login is open', async () => {
       await loginPage.goto();
@@ -574,8 +543,8 @@ for (const variant of TC033_ACCEPTED_VARIANTS) {
     });
 
     await test.step("Type into textbox 'Password *' (data-test password)", async () => {
-      await loginPage.password.fill(WRONG_PASSWORD);
-      await expect(loginPage.password).toHaveValue(ofLength(10));
+      await loginPage.password.fill(wrongPassword);
+      await expect(loginPage.password).toHaveValue(ofLength(wrongPassword.length));
     });
 
     await test.step("Type into textbox 'Email address *' (data-test email)", async () => {
@@ -587,7 +556,7 @@ for (const variant of TC033_ACCEPTED_VARIANTS) {
       const response = await loginPage.submitAndWaitForResponse();
       await expect(loginPage.emailError).toBeHidden();
       expect(response.status()).toBe(401);
-      await expect(loginPage.loginError).toHaveText(INVALID_CREDENTIALS);
+      await expect(loginPage.loginError).toHaveText(loginTexts.invalidCredentials);
     });
   });
 }
@@ -611,7 +580,7 @@ test('AUTH-TC-034 Login accepts the registered email typed in upper case', { tag
 
   await test.step("Type into textbox 'Password *' (data-test password)", async () => {
     await loginPage.password.fill(account.password);
-    await expect(loginPage.password).toHaveValue(ofLength(9));
+    await expect(loginPage.password).toHaveValue(ofLength(account.password.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
@@ -622,7 +591,7 @@ test('AUTH-TC-034 Login accepts the registered email typed in upper case', { tag
     await expect(page).toHaveURL(ACCOUNT_URL);
     await expect(accountPage.heading).toBeVisible();
     await userLoaded;
-    await expect(navMenu.userMenuButton).toHaveText(USER_NAME);
+    await expect(navMenu.userMenuButton).toHaveText(userName);
   });
 });
 
@@ -642,7 +611,7 @@ test('AUTH-TC-035 A stored token that the API rejects before it expires still le
   await test.step('Navigate to /', async () => {
     await page.goto('/');
     await expect(navMenu.signInLink).toBeVisible();
-    await expect(navMenu.signInLink).toHaveText('Sign in');
+    await expect(navMenu.signInLink).toHaveText(appTexts.navMenu.signIn);
     await expect(navMenu.userMenuButton).toHaveCount(0);
   });
 
@@ -665,6 +634,7 @@ test('AUTH-TC-036 Logging in after being redirected from a protected page lands 
   const dateWindow = relativeDateWindow();
   test.skip(!dateWindow.safe, dateWindow.reason);
   const account = buildRegisterPayload();
+  const { protectedRoute } = cases['AUTH-TC-036'];
 
   await test.step('Precondition: account A exists', async () => {
     await usersApi.createAccount(account);
@@ -673,7 +643,7 @@ test('AUTH-TC-036 Logging in after being redirected from a protected page lands 
   await test.step('Navigate to /account/invoices', async () => {
     // Readiness wait only, as in AUTH-TC-024.
     const redirectDecided = waitForApiResponse(page, 'GET', '/users/refresh');
-    await page.goto('/account/invoices');
+    await page.goto(protectedRoute);
     await redirectDecided;
     await expect(page).toHaveURL(LOGIN_URL);
     await expect(loginPage.heading).toBeVisible();
@@ -686,7 +656,7 @@ test('AUTH-TC-036 Logging in after being redirected from a protected page lands 
 
   await test.step("Type into textbox 'Password *' (data-test password)", async () => {
     await loginPage.password.fill(account.password);
-    await expect(loginPage.password).toHaveValue(ofLength(9));
+    await expect(loginPage.password).toHaveValue(ofLength(account.password.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
@@ -708,7 +678,7 @@ test('AUTH-TC-037 The Forgot your Password and Register your account links on th
     await expect(page).toHaveURL(FORGOT_PASSWORD_URL);
     await expect(forgotPasswordPage.heading).toBeVisible();
     await expect(forgotPasswordPage.email).toBeVisible();
-    await expect(forgotPasswordPage.submitButton).toHaveValue('Set New Password');
+    await expect(forgotPasswordPage.submitButton).toHaveValue(appTexts.forgotPasswordPage.submitValue);
   });
 
   await test.step('Navigate to /auth/login', async () => {
@@ -724,6 +694,8 @@ test('AUTH-TC-037 The Forgot your Password and Register your account links on th
 });
 
 test('AUTH-TC-038 The Sign in with Google button has an accessible name and opens the Google OAuth sign-in in a popup', { tag: ['@regression', '@ui'], annotation: caseMeta({ priority: 'P4' }) }, async ({ page, loginPage }) => {
+  const oauth = loginData.googleOAuth;
+
   await test.step('Navigate to /auth/login', async () => {
     await loginPage.goto();
     await expect(loginPage.googleSignInButton).toBeVisible();
@@ -734,11 +706,12 @@ test('AUTH-TC-038 The Sign in with Google button has an accessible name and open
     const attempt = await loginPage.openGoogleSignIn();
     expect(attempt.redirectUrl).not.toBeNull();
     const redirect = new URL(attempt.redirectUrl ?? '');
-    expect(redirect.host).toBe('accounts.google.com');
+    expect(redirect.host).toBe(oauth.host);
     expect(redirect.searchParams.get('redirect_uri')).toBe(GOOGLE_CALLBACK_URL);
-    expect(redirect.searchParams.get('response_type')).toBe('code');
+    expect(redirect.searchParams.get('response_type')).toBe(oauth.responseType);
+    // The OAuth scope parameter is a space-separated list (RFC 6749, section 3.3).
     expect((redirect.searchParams.get('scope') ?? '').split(' ')).toEqual(
-      expect.arrayContaining(['openid', 'profile', 'email']),
+      expect.arrayContaining([...oauth.scopes]),
     );
     await expect(page).toHaveURL(LOGIN_URL);
   });
@@ -753,7 +726,7 @@ test('AUTH-TC-039 The password show/hide button has an accessible name and works
   });
 
   await test.step("Type into textbox 'Password *' (data-test password)", async () => {
-    await loginPage.password.fill(WRONG_PASSWORD);
+    await loginPage.password.fill(wrongPassword);
     await expect(loginPage.password).toHaveAttribute('type', 'password');
   });
 
@@ -782,7 +755,7 @@ test('AUTH-TC-039 The password show/hide button has an accessible name and works
     const response = await loginPage.submitAndWaitForResponse();
     expect(response.status()).toBe(401);
     await expect(loginPage.loginError).toHaveAttribute('aria-live', 'assertive');
-    await expect(loginPage.loginError).toHaveText(INVALID_CREDENTIALS);
+    await expect(loginPage.loginError).toHaveText(loginTexts.invalidCredentials);
   });
 });
 

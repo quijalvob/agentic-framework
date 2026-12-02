@@ -4,27 +4,26 @@ import { caseMeta } from '../../utils/allure';
 import { relativeDateWindow } from '../../utils/dates';
 import { buildRegisterPayload, uniqueEmail } from '../../utils/factories';
 import { decodeJwtPayload, tamperJwtSignature, type ToolshopJwtClaims } from '../../utils/jwt';
+import { appTexts, injection, loginData, registrationData } from '../../utils/test-data';
 
 /**
  * Login, logout and session (POST /users/login, GET /users/me, /users/logout, /users/refresh), API cases.
  * Source of truth: docs/test-cases/csv/login.csv. UI cases are in login.spec.ts.
+ * Test data and expected app texts come from test-data/ through utils/ (ADR 015).
  *
  * Every account is a throwaway account created by the test (ADR 007, ADR 012). Tokens are never logged.
  */
 
-const WRONG_PASSWORD = 'wrongpass1';
-const ACCOUNT_LOCKED = 'Account locked, too many failed attempts. Please contact the administrator.';
-/** <sqli>: the 11-character string ' OR '1'='1 */
-const SQLI = "' OR '1'='1";
-/** The 7-character string admin'-- */
-const SQL_COMMENT_EMAIL = "admin'--";
-const SCRIPT_TAG = '<script>alert(1)</script>';
+const usersTexts = appTexts.usersApi;
+const { wrongPassword } = loginData;
+const person = registrationData.person;
+const cases = loginData.cases;
 
 test('AUTH-TC-020 POST /users/login locks an account after 3 consecutive failures and a successful login resets the count', { tag: ['@regression', '@api', '@security', '@boundary'], annotation: caseMeta({ priority: 'P1' }) }, async ({ usersApi }) => {
   const dateWindow = relativeDateWindow();
   test.skip(!dateWindow.safe, dateWindow.reason);
   const account = buildRegisterPayload();
-  const wrong = { email: account.email, password: WRONG_PASSWORD };
+  const wrong = { email: account.email, password: wrongPassword };
   const correct = { email: account.email, password: account.password };
 
   await test.step('Precondition: account A exists', async () => {
@@ -36,7 +35,7 @@ test('AUTH-TC-020 POST /users/login locks an account after 3 consecutive failure
     await test.step('Send POST /users/login', async () => {
       const response = await usersApi.login(wrong);
       expect(response.status()).toBe(401);
-      expect(((await response.json()) as ErrorBody).error).toBe('Unauthorized');
+      expect(((await response.json()) as ErrorBody).error).toBe(usersTexts.unauthorized);
     });
   }
 
@@ -53,7 +52,7 @@ test('AUTH-TC-020 POST /users/login locks an account after 3 consecutive failure
     await test.step('Send POST /users/login', async () => {
       const response = await usersApi.login(wrong);
       expect(response.status()).toBe(401);
-      expect(((await response.json()) as ErrorBody).error).toBe('Unauthorized');
+      expect(((await response.json()) as ErrorBody).error).toBe(usersTexts.unauthorized);
     });
   }
 
@@ -61,7 +60,7 @@ test('AUTH-TC-020 POST /users/login locks an account after 3 consecutive failure
     const response = await usersApi.login(correct);
     expect(response.status()).toBe(423);
     const body = (await response.json()) as Record<string, unknown>;
-    expect(body.error).toBe(ACCOUNT_LOCKED);
+    expect(body.error).toBe(usersTexts.accountLocked);
     expect(body).not.toHaveProperty('access_token');
   });
 });
@@ -83,41 +82,41 @@ test('AUTH-TC-025 POST /users/login returns a token for valid credentials and 40
     expect(typeof body.access_token).toBe('string');
     expect(body.access_token).not.toBe('');
     const claims = decodeJwtPayload<ToolshopJwtClaims>(body.access_token);
-    expect(claims.role).toBe('user');
-    expect(claims.exp - claims.iat).toBe(300);
+    expect(claims.role).toBe(usersTexts.customerRole);
+    expect(claims.exp - claims.iat).toBe(loginData.tokenLifetimeSeconds);
   });
 
   // Steps 2 and 3: wrong password for account A, then an unknown email.
   for (const email of [account.email, unknownEmail]) {
     await test.step('Send POST /users/login', async () => {
-      const response = await usersApi.login({ email, password: WRONG_PASSWORD });
+      const response = await usersApi.login({ email, password: wrongPassword });
       expect(response.status()).toBe(401);
       const body = (await response.json()) as Record<string, unknown>;
-      expect(body.error).toBe('Unauthorized');
+      expect(body.error).toBe(usersTexts.unauthorized);
       expect(body).not.toHaveProperty('access_token');
     });
   }
 
   // Steps 4 to 6: {}, no password key, no email key.
-  for (const credentials of [{}, { email: unknownEmail }, { password: WRONG_PASSWORD }]) {
+  for (const credentials of [{}, { email: unknownEmail }, { password: wrongPassword }]) {
     await test.step('Send POST /users/login', async () => {
       const response = await usersApi.login(credentials);
       expect(response.status()).toBe(401);
-      expect(((await response.json()) as ErrorBody).error).toBe('Invalid login request');
+      expect(((await response.json()) as ErrorBody).error).toBe(usersTexts.invalidLoginRequest);
     });
   }
 
   // Steps 7 to 9: injection strings.
   for (const credentials of [
-    { email: SQLI, password: SQLI },
-    { email: SQL_COMMENT_EMAIL, password: WRONG_PASSWORD },
-    { email: SCRIPT_TAG, password: SCRIPT_TAG },
+    { email: injection.sqli, password: injection.sqli },
+    { email: injection.sqlCommentEmail, password: wrongPassword },
+    { email: injection.scriptTag, password: injection.scriptTag },
   ]) {
     await test.step('Send POST /users/login', async () => {
       const response = await usersApi.login(credentials);
       expect(response.status()).toBe(401);
       const body = (await response.json()) as Record<string, unknown>;
-      expect(body.error).toBe('Unauthorized');
+      expect(body.error).toBe(usersTexts.unauthorized);
       expect(body).not.toHaveProperty('access_token');
     });
   }
@@ -145,19 +144,19 @@ test(`AUTH-TC-026 (steps 1-4) ${TC026_TITLE}`, { tag: ['@regression', '@api', '@
   await test.step('Send GET /users/logout', async () => {
     const response = await usersApi.logout(token);
     expect(response.status()).toBe(200);
-    expect(((await response.json()) as MessageBody).message).toBe('Successfully logged out');
+    expect(((await response.json()) as MessageBody).message).toBe(usersTexts.loggedOut);
   });
 
   await test.step('Send GET /users/me', async () => {
     const response = await usersApi.me(token);
     expect(response.status()).toBe(401);
-    expect(((await response.json()) as MessageBody).message).toBe('Unauthorized');
+    expect(((await response.json()) as MessageBody).message).toBe(usersTexts.unauthorized);
   });
 
   await test.step('Send GET /users/refresh', async () => {
     const response = await usersApi.refresh(token);
     expect(response.status()).toBe(401);
-    expect(((await response.json()) as MessageBody).message).toBe('Token is not valid');
+    expect(((await response.json()) as MessageBody).message).toBe(usersTexts.tokenNotValid);
   });
 });
 
@@ -183,7 +182,7 @@ test('AUTH-TC-027 GET /users/me returns the own profile for a valid token and 40
   await test.step('Send GET /users/me', async () => {
     const response = await usersApi.me();
     expect(response.status()).toBe(401);
-    expect(((await response.json()) as MessageBody).message).toBe('Unauthorized');
+    expect(((await response.json()) as MessageBody).message).toBe(usersTexts.unauthorized);
   });
 
   await test.step('Send GET /users/me', async () => {
@@ -192,17 +191,17 @@ test('AUTH-TC-027 GET /users/me returns the own profile for a valid token and 40
     const body = (await response.json()) as UserProfile;
     expect(body.id).toBe(accountId);
     expect(body.email).toBe(account.email);
-    expect(body.first_name).toBe('Test');
-    expect(body.last_name).toBe('Customer');
+    expect(body.first_name).toBe(person.firstName);
+    expect(body.last_name).toBe(person.lastName);
     expect(body).not.toHaveProperty('password');
   });
 
   // Steps 3 and 4: a token with a broken signature, then a value that is not a JWT.
-  for (const badToken of [tamperJwtSignature(token), 'not-a-jwt']) {
+  for (const badToken of [tamperJwtSignature(token), cases['AUTH-TC-027'].malformedToken]) {
     await test.step('Send GET /users/me', async () => {
       const response = await usersApi.me(badToken);
       expect(response.status()).toBe(401);
-      expect(((await response.json()) as MessageBody).message).toBe('Unauthorized');
+      expect(((await response.json()) as MessageBody).message).toBe(usersTexts.unauthorized);
     });
   }
 });

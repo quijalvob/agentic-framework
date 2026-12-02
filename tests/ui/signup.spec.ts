@@ -1,34 +1,51 @@
 import { expect, test } from '../../fixtures';
-import { AccountPage, REGISTRATION_FIELDS } from '../../pages';
-import { relativeDateWindow, utcDateYearsAgo } from '../../utils/dates';
+import { AccountPage, LoginPage, REGISTRATION_FIELDS, RegisterPage } from '../../pages';
+import { caseMeta } from '../../utils/allure';
+import { relativeDateWindow, resolveDob, utcDateYearsAgo } from '../../utils/dates';
 import { recordDialogs } from '../../utils/dialogs';
 import {
+  adultDob,
+  atMaxLength,
   buildRegisterPayload,
   buildRegistrationForm,
-  registrationData,
-  stringOfLength,
+  overMaxLength,
+  payloadName,
   uniqueEmail,
 } from '../../utils/factories';
+import { ofLength, textEndsWith, urlEndsWith } from '../../utils/matchers';
 import { trackApiCalls, waitForApiResponse } from '../../utils/network';
 import { loginWithToken } from '../../utils/session';
+import {
+  appTexts,
+  checkoutGreeting,
+  countryLabel,
+  displayName,
+  injection,
+  registrationData,
+  signupData,
+  type LimitedField,
+} from '../../utils/test-data';
 
 /**
  * Signup (customer registration, /auth/register), UI cases.
  * Source of truth: docs/test-cases/csv/signup.csv. API cases are in signup.api.spec.ts.
+ * Test data and expected app texts come from test-data/ through utils/ (ADR 015).
  */
 
-const REGISTER_URL = /\/auth\/register$/;
-const LOGIN_URL = /\/auth\/login$/;
-const ACCOUNT_URL = new RegExp(`${AccountPage.path}$`);
+const REGISTER_URL = urlEndsWith(RegisterPage.path);
+const LOGIN_URL = urlEndsWith(LoginPage.path);
+const ACCOUNT_URL = urlEndsWith(AccountPage.path);
 const nl = registrationData.nlAddress;
+const person = registrationData.person;
+const cases = signupData.cases;
 
-test('AUTH-TC-001 Register with valid data redirects to login and the new credentials log in', { tag: ['@smoke', '@regression', '@ui', '@e2e'] }, async ({ page, registerPage, loginPage, accountPage, navMenu }) => {
+test('AUTH-TC-001 Register with valid data redirects to login and the new credentials log in', { tag: ['@smoke', '@regression', '@ui', '@e2e'], annotation: caseMeta({ priority: 'P1' }) }, async ({ page, registerPage, loginPage, accountPage, navMenu }) => {
   // Long flow on the shared demo (UI register plus UI login); API calls took up to 17 s in parallel runs,
   // so the 30 s default test timeout is too tight.
   test.slow();
   const dateWindow = relativeDateWindow();
   test.skip(!dateWindow.safe, dateWindow.reason);
-  const dob = utcDateYearsAgo(30);
+  const dob = adultDob();
   const email = uniqueEmail();
   const { password } = registrationData;
 
@@ -39,13 +56,13 @@ test('AUTH-TC-001 Register with valid data redirects to login and the new creden
   });
 
   await test.step("Type into textbox 'First name' (data-test first-name)", async () => {
-    await registerPage.firstName.fill('Test');
-    await expect(registerPage.firstName).toHaveValue('Test');
+    await registerPage.firstName.fill(person.firstName);
+    await expect(registerPage.firstName).toHaveValue(person.firstName);
   });
 
   await test.step("Type into textbox 'Last name' (data-test last-name)", async () => {
-    await registerPage.lastName.fill('Customer');
-    await expect(registerPage.lastName).toHaveValue('Customer');
+    await registerPage.lastName.fill(person.lastName);
+    await expect(registerPage.lastName).toHaveValue(person.lastName);
   });
 
   await test.step("Type into textbox 'Date of Birth *' (data-test dob)", async () => {
@@ -56,17 +73,17 @@ test('AUTH-TC-001 Register with valid data redirects to login and the new creden
 
   await test.step("Select an option in combobox 'Country' (data-test country)", async () => {
     await registerPage.country.selectOption({ label: nl.countryLabel });
-    await expect(registerPage.country).toHaveValue('NL');
+    await expect(registerPage.country).toHaveValue(nl.country);
   });
 
   await test.step("Type into textbox 'Postal code' (data-test postal_code)", async () => {
-    await registerPage.postalCode.fill('1234AB');
+    await registerPage.postalCode.fill(nl.postalCode);
     await expect(registerPage.fieldError('postal_code')).toBeHidden();
   });
 
   await test.step("Type into textbox 'House number' (data-test house_number)", async () => {
-    const lookup = registerPage.waitForAddressLookup({ country: 'NL', postcode: '1234AB', house_number: '42' });
-    await registerPage.houseNumber.fill('42');
+    const lookup = registerPage.waitForAddressLookup({ country: nl.country, postcode: nl.postalCode, house_number: nl.houseNumber });
+    await registerPage.houseNumber.fill(nl.houseNumber);
     expect((await lookup).status()).toBe(200);
     await expect(registerPage.street).toHaveValue(/\S/);
     await expect(registerPage.city).toHaveValue(/\S/);
@@ -74,7 +91,7 @@ test('AUTH-TC-001 Register with valid data redirects to login and the new creden
   });
 
   await test.step("Type into textbox 'Phone' (data-test phone)", async () => {
-    await registerPage.phone.fill('0612345678');
+    await registerPage.phone.fill(person.phone);
     await expect(registerPage.fieldError('phone')).toBeHidden();
   });
 
@@ -102,7 +119,7 @@ test('AUTH-TC-001 Register with valid data redirects to login and the new creden
 
   await test.step("Type into textbox 'Password *' (data-test password) on /auth/login", async () => {
     await loginPage.password.fill(password);
-    await expect(loginPage.password).toHaveValue(/^.{9}$/);
+    await expect(loginPage.password).toHaveValue(ofLength(password.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
@@ -113,29 +130,30 @@ test('AUTH-TC-001 Register with valid data redirects to login and the new creden
     await expect(page).toHaveURL(ACCOUNT_URL);
     await expect(accountPage.heading).toBeVisible();
     await profileLoaded;
-    await expect(navMenu.userMenuButton).toHaveText('Test Customer');
+    await expect(navMenu.userMenuButton).toHaveText(displayName(person));
     await expect(navMenu.signInLink).toHaveCount(0);
   });
 });
 
-test('AUTH-TC-002 Registering with an already registered email shows the duplicate error and creates no second account', { tag: ['@regression', '@ui', '@negative'] }, async ({ page, registerPage, loginPage, navMenu, usersApi }) => {
+test('AUTH-TC-002 Registering with an already registered email shows the duplicate error and creates no second account', { tag: ['@regression', '@ui', '@negative'], annotation: caseMeta({ priority: 'P1' }) }, async ({ page, registerPage, loginPage, navMenu, usersApi }) => {
   // Long flow on the shared demo (API register, UI register and two UI logins); API calls took up to 17 s in parallel runs,
   // so the 30 s default test timeout is too tight.
   test.slow();
   const dateWindow = relativeDateWindow();
   test.skip(!dateWindow.safe, dateWindow.reason);
-  const accountA = buildRegisterPayload({ first_name: 'Original', last_name: 'Owner' });
+  const data = cases['AUTH-TC-002'];
+  const accountA = buildRegisterPayload(payloadName(data.accountA));
+  const { otherPassword } = registrationData;
 
   await test.step('Precondition: account A exists and the form is filled except Email address', async () => {
     await usersApi.createAccount(accountA);
     await registerPage.goto();
     await registerPage.fillForm(
       buildRegistrationForm({
-        firstName: 'Second',
-        lastName: 'Attempt',
+        ...data.secondAttempt,
         country: nl.countryLabel,
         email: undefined,
-        password: registrationData.otherPassword,
+        password: otherPassword,
       }),
     );
   });
@@ -148,7 +166,7 @@ test('AUTH-TC-002 Registering with an already registered email shows the duplica
   await test.step("Click button 'Register' (data-test register-submit)", async () => {
     const response = await registerPage.submitAndWaitForResponse();
     expect(response.status()).toBe(409);
-    await expect(registerPage.registerError).toHaveText('A customer with this email address already exists.');
+    await expect(registerPage.registerError).toHaveText(appTexts.usersApi.register.duplicateEmail);
     await expect(page).toHaveURL(REGISTER_URL);
   });
 
@@ -163,20 +181,20 @@ test('AUTH-TC-002 Registering with an already registered email shows the duplica
   });
 
   await test.step("Type into textbox 'Password *' (data-test password)", async () => {
-    await loginPage.password.fill(registrationData.otherPassword);
-    await expect(loginPage.password).toHaveValue(/^.{9}$/);
+    await loginPage.password.fill(otherPassword);
+    await expect(loginPage.password).toHaveValue(ofLength(otherPassword.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
     const response = await loginPage.submitAndWaitForResponse();
     expect(response.status()).toBe(401);
-    await expect(loginPage.loginError).toHaveText('Invalid email or password');
+    await expect(loginPage.loginError).toHaveText(appTexts.loginPage.invalidCredentials);
     await expect(page).toHaveURL(LOGIN_URL);
   });
 
   await test.step("Replace the value of textbox 'Password *' (data-test password)", async () => {
     await loginPage.password.fill(accountA.password);
-    await expect(loginPage.password).toHaveValue(/^.{9}$/);
+    await expect(loginPage.password).toHaveValue(ofLength(accountA.password.length));
   });
 
   await test.step("Click button 'Login' (data-test login-submit)", async () => {
@@ -186,27 +204,15 @@ test('AUTH-TC-002 Registering with an already registered email shows the duplica
     expect(response.status()).toBe(200);
     await expect(page).toHaveURL(ACCOUNT_URL);
     await profileLoaded;
-    await expect(navMenu.userMenuButton).toHaveText('Original Owner');
+    await expect(navMenu.userMenuButton).toHaveText(displayName(data.accountA));
   });
 });
 
-/** AUTH-TC-005 variants (ADR 008). Dates are computed inside the test. */
-const TC005_VARIANTS = [
-  { key: 'a', label: '<today-18y+1d>', dob: { years: 18, plusDays: 1 }, error: 'Customer must be 18 years old.' },
-  { key: 'b', label: '<today-75y>', dob: { years: 75, plusDays: 0 }, error: 'Customer must be younger than 75 years old.' },
-  { key: 'c', label: '2030-01-01', dob: { fixed: '2030-01-01' }, error: 'Customer must be 18 years old.' },
-] as const;
-
-/** Resolve a TC-005 date descriptor. Call it inside the test, after the relativeDateWindow() skip line. */
-function tc005Dob(dob: (typeof TC005_VARIANTS)[number]['dob']): string {
-  return 'fixed' in dob ? dob.fixed : utcDateYearsAgo(dob.years, dob.plusDays);
-}
-
-for (const variant of TC005_VARIANTS) {
-  test(`AUTH-TC-005 (${variant.key}) Date of Birth outside the 18 to 75 age range is rejected by the server: ${variant.label}`, { tag: ['@regression', '@ui', '@negative', '@boundary'] }, async ({ page, registerPage }) => {
+for (const variant of cases['AUTH-TC-005'].variants) {
+  test(`AUTH-TC-005 (${variant.key}) Date of Birth outside the 18 to 75 age range is rejected by the server: ${variant.label}`, { tag: ['@regression', '@ui', '@negative', '@boundary'], annotation: caseMeta({ priority: 'P2' }) }, async ({ page, registerPage }) => {
     const dateWindow = relativeDateWindow();
     test.skip(!dateWindow.safe, dateWindow.reason);
-    const dob = tc005Dob(variant.dob);
+    const dob = resolveDob(variant.dob);
 
     await test.step('Precondition: the form is filled with all fields except Date of Birth', async () => {
       await registerPage.goto();
@@ -227,17 +233,11 @@ for (const variant of TC005_VARIANTS) {
   });
 }
 
-/** AUTH-TC-006 variants (ADR 008). Dates are computed inside the test. */
-const TC006_VARIANTS = [
-  { key: 'a', label: '<today-18y>', years: 18, plusDays: 0 },
-  { key: 'b', label: '<today-75y+1d>', years: 75, plusDays: 1 },
-] as const;
-
-for (const variant of TC006_VARIANTS) {
-  test(`AUTH-TC-006 (${variant.key}) Date of Birth on the 18 and 75 age boundaries inside the range is accepted: ${variant.label}`, { tag: ['@regression', '@ui', '@boundary'] }, async ({ page, registerPage, loginPage }) => {
+for (const variant of cases['AUTH-TC-006'].variants) {
+  test(`AUTH-TC-006 (${variant.key}) Date of Birth on the 18 and 75 age boundaries inside the range is accepted: ${variant.label}`, { tag: ['@regression', '@ui', '@boundary'], annotation: caseMeta({ priority: 'P2' }) }, async ({ page, registerPage, loginPage }) => {
     const dateWindow = relativeDateWindow();
     test.skip(!dateWindow.safe, dateWindow.reason);
-    const dob = utcDateYearsAgo(variant.years, variant.plusDays);
+    const dob = resolveDob(variant.dob);
 
     await test.step('Precondition: the form is filled with all fields except Date of Birth', async () => {
       await registerPage.goto();
@@ -258,7 +258,9 @@ for (const variant of TC006_VARIANTS) {
   });
 }
 
-test('AUTH-TC-007 Submitting the empty registration form shows a required message for every field and sends no request', { tag: ['@regression', '@ui', '@negative'] }, async ({ page, registerPage }) => {
+test('AUTH-TC-007 Submitting the empty registration form shows a required message for every field and sends no request', { tag: ['@regression', '@ui', '@negative'], annotation: caseMeta({ priority: 'P2' }) }, async ({ page, registerPage }) => {
+  const required = appTexts.registerPage.required;
+
   await test.step('Navigate to /auth/register', async () => {
     await registerPage.goto();
     await expect(registerPage.heading).toBeVisible();
@@ -268,33 +270,33 @@ test('AUTH-TC-007 Submitting the empty registration form shows a required messag
     const registerCalls = trackApiCalls(page, 'POST', '/users/register');
     await registerPage.submitButton.click();
 
-    await expect(registerPage.fieldError('first-name')).toHaveText('First name is required');
-    await expect(registerPage.fieldError('last-name')).toHaveText('Last name is required');
-    await expect(registerPage.fieldError('dob')).toContainText('Date of Birth is required');
-    await expect(registerPage.fieldError('country')).toHaveText('Country is required');
-    await expect(registerPage.fieldError('postal_code')).toHaveText('Postcode is required');
-    await expect(registerPage.fieldError('house_number')).toHaveText('House number is required');
-    await expect(registerPage.fieldError('street')).toHaveText('Street is required');
-    await expect(registerPage.fieldError('city')).toHaveText('City is required');
-    await expect(registerPage.fieldError('state')).toHaveText('State is required');
-    await expect(registerPage.fieldError('phone')).toHaveText('Phone is required.');
-    await expect(registerPage.fieldError('email')).toHaveText('Email is required');
-    await expect(registerPage.fieldError('password')).toContainText('Password is required');
+    await expect(registerPage.fieldError('first-name')).toHaveText(required['first-name']);
+    await expect(registerPage.fieldError('last-name')).toHaveText(required['last-name']);
+    await expect(registerPage.fieldError('dob')).toContainText(required.dob);
+    await expect(registerPage.fieldError('country')).toHaveText(required.country);
+    await expect(registerPage.fieldError('postal_code')).toHaveText(required.postal_code);
+    await expect(registerPage.fieldError('house_number')).toHaveText(required.house_number);
+    await expect(registerPage.fieldError('street')).toHaveText(required.street);
+    await expect(registerPage.fieldError('city')).toHaveText(required.city);
+    await expect(registerPage.fieldError('state')).toHaveText(required.state);
+    await expect(registerPage.fieldError('phone')).toHaveText(required.phone);
+    await expect(registerPage.fieldError('email')).toHaveText(required.email);
+    await expect(registerPage.fieldError('password')).toContainText(required.password);
     await expect(page).toHaveURL(REGISTER_URL);
     expect(registerCalls.requests).toHaveLength(0);
   });
 });
 
-test('AUTH-TC-009 Script and HTML in name and address fields are rendered as plain text in the nav and at checkout', { tag: ['@regression', '@ui', '@security'] }, async ({ page, usersApi, productsApi, productPage, navMenu, checkoutPage }) => {
+test('AUTH-TC-009 Script and HTML in name and address fields are rendered as plain text in the nav and at checkout', { tag: ['@regression', '@ui', '@security'], annotation: caseMeta({ priority: 'P2' }) }, async ({ page, usersApi, productsApi, productPage, navMenu, checkoutPage }) => {
   // Longest flow in this file (register, login, add to cart, 3 checkout pages). On the shared demo
   // the add-to-cart call alone took about 19 s in a parallel run, so the 30 s default is too tight.
   test.slow();
   const dateWindow = relativeDateWindow();
   test.skip(!dateWindow.safe, dateWindow.reason);
+  const injectedName = { firstName: injection.scriptTag, lastName: injection.boldTag };
   const account = buildRegisterPayload({
-    first_name: '<script>alert(1)</script>',
-    last_name: '<b>x</b>',
-    address: { street: '<img src=x onerror=alert(1)>', city: '<b>x</b>' },
+    ...payloadName(injectedName),
+    address: { street: injection.imgOnerror, city: injection.boldTag },
   });
   const dialogs = recordDialogs(page);
 
@@ -313,7 +315,7 @@ test('AUTH-TC-009 Script and HTML in name and address fields are rendered as pla
     const userLoaded = waitForApiResponse(page, 'GET', '/users/me');
     await page.goto('/');
     await userLoaded;
-    await expect(navMenu.userMenuButton).toHaveText('<script>alert(1)</script> <b>x</b>');
+    await expect(navMenu.userMenuButton).toHaveText(displayName(injectedName));
     await expect(navMenu.markupInUserMenu).toHaveCount(0);
     expect(dialogs.messages).toEqual([]);
   });
@@ -328,72 +330,70 @@ test('AUTH-TC-009 Script and HTML in name and address fields are rendered as pla
 
   await test.step("Click button 'Proceed to checkout' (data-test proceed-1)", async () => {
     await checkoutPage.proceedFromCart.click();
-    await expect(checkoutPage.signedInGreeting).toHaveText(
-      'Hello <script>alert(1)</script> <b>x</b>, you are already logged in. You can proceed to checkout.',
-    );
+    await expect(checkoutPage.signedInGreeting).toHaveText(checkoutGreeting(displayName(injectedName)));
     expect(dialogs.messages).toEqual([]);
   });
 
   await test.step("Click button 'Proceed to checkout' (data-test proceed-2)", async () => {
     await checkoutPage.proceedFromSignIn.click();
     await expect(checkoutPage.billingHeading).toBeVisible();
-    await expect(checkoutPage.imagesWithSrc('x')).toHaveCount(0);
+    await expect(checkoutPage.imagesWithSrc(injection.imgOnerrorSrc)).toHaveCount(0);
     expect(dialogs.messages).toEqual([]);
   });
 });
 
-test('AUTH-TC-010 Text fields accept values at their server maximum length', { tag: ['@regression', '@ui', '@boundary'] }, async ({ page, registerPage }) => {
+test('AUTH-TC-010 Text fields accept values at their server maximum length', { tag: ['@regression', '@ui', '@boundary'], annotation: caseMeta({ priority: 'P3' }) }, async ({ page, registerPage }) => {
   const dateWindow = relativeDateWindow();
   test.skip(!dateWindow.safe, dateWindow.reason);
 
   await test.step('Precondition: the form is filled with Date of Birth, Country Antarctica, House number, Email and Password', async () => {
     await registerPage.goto();
     await registerPage.fillForm({
-      dob: utcDateYearsAgo(30),
-      country: 'Antarctica',
-      houseNumber: '42',
+      dob: adultDob(),
+      country: countryLabel(signupData.anyPostcodeCountry),
+      houseNumber: nl.houseNumber,
       email: uniqueEmail(),
       password: registrationData.password,
     });
   });
 
   await test.step("Type into textbox 'First name' (data-test first-name)", async () => {
-    await registerPage.firstName.fill(stringOfLength(40, 'A'));
+    await registerPage.firstName.fill(atMaxLength('first-name'));
     await expect(registerPage.fieldError('first-name')).toBeHidden();
   });
 
   await test.step("Type into textbox 'Last name' (data-test last-name)", async () => {
-    await registerPage.lastName.fill(stringOfLength(20, 'B'));
+    await registerPage.lastName.fill(atMaxLength('last-name'));
     await expect(registerPage.fieldError('last-name')).toBeHidden();
   });
 
   await test.step("Type into textbox 'Postal code' (data-test postal_code)", async () => {
-    const lookup = registerPage.waitForAddressLookup({ country: 'AQ', postcode: stringOfLength(10, 'P') });
-    await registerPage.postalCode.fill(stringOfLength(10, 'P'));
+    const lookup = registerPage.waitForAddressLookup({ country: signupData.anyPostcodeCountry, postcode: atMaxLength('postal_code') });
+    await registerPage.postalCode.fill(atMaxLength('postal_code'));
     await lookup;
     await expect(registerPage.fieldError('postal_code')).toBeHidden();
   });
 
   await test.step("Replace the value of textbox 'Street' (data-test street)", async () => {
-    await registerPage.street.fill(stringOfLength(70, 'S'));
-    await expect(registerPage.street).toHaveValue(stringOfLength(70, 'S'));
+    await registerPage.street.fill(atMaxLength('street'));
+    await expect(registerPage.street).toHaveValue(atMaxLength('street'));
     await expect(registerPage.fieldError('street')).toBeHidden();
   });
 
   await test.step("Replace the value of textbox 'City' (data-test city)", async () => {
-    await registerPage.city.fill(stringOfLength(40, 'C'));
-    await expect(registerPage.city).toHaveValue(stringOfLength(40, 'C'));
+    await registerPage.city.fill(atMaxLength('city'));
+    await expect(registerPage.city).toHaveValue(atMaxLength('city'));
     await expect(registerPage.fieldError('city')).toBeHidden();
   });
 
   await test.step("Replace the value of textbox 'State' (data-test state)", async () => {
-    await registerPage.state.fill(stringOfLength(40, 'T'));
-    await expect(registerPage.state).toHaveValue(stringOfLength(40, 'T'));
+    await registerPage.state.fill(atMaxLength('state'));
+    await expect(registerPage.state).toHaveValue(atMaxLength('state'));
     await expect(registerPage.fieldError('state')).toBeHidden();
   });
 
   await test.step("Type into textbox 'Phone' (data-test phone)", async () => {
-    await registerPage.phone.fill(stringOfLength(24, '1'));
+    await registerPage.phone.fill(atMaxLength('phone'));
     await expect(registerPage.fieldError('phone')).toBeHidden();
   });
 
@@ -404,87 +404,73 @@ test('AUTH-TC-010 Text fields accept values at their server maximum length', { t
   });
 });
 
-test('AUTH-TC-011 Values one character over the maximum length are rejected by the server with a message per field', { tag: ['@regression', '@ui', '@negative', '@boundary'] }, async ({ page, registerPage }) => {
+test('AUTH-TC-011 Values one character over the maximum length are rejected by the server with a message per field', { tag: ['@regression', '@ui', '@negative', '@boundary'], annotation: caseMeta({ priority: 'P3' }) }, async ({ page, registerPage }) => {
   const dateWindow = relativeDateWindow();
   test.skip(!dateWindow.safe, dateWindow.reason);
 
   await test.step('Precondition: the form is filled with Date of Birth, Country Antarctica, House number, Email and Password', async () => {
     await registerPage.goto();
     await registerPage.fillForm({
-      dob: utcDateYearsAgo(30),
-      country: 'Antarctica',
-      houseNumber: '42',
+      dob: adultDob(),
+      country: countryLabel(signupData.anyPostcodeCountry),
+      houseNumber: nl.houseNumber,
       email: uniqueEmail(),
       password: registrationData.password,
     });
   });
 
   await test.step("Type into textbox 'First name' (data-test first-name)", async () => {
-    await registerPage.firstName.fill(stringOfLength(41, 'A'));
-    await expect(registerPage.firstName).toHaveValue(stringOfLength(41, 'A'));
+    await registerPage.firstName.fill(overMaxLength('first-name'));
+    await expect(registerPage.firstName).toHaveValue(overMaxLength('first-name'));
   });
 
   await test.step("Type into textbox 'Last name' (data-test last-name)", async () => {
-    await registerPage.lastName.fill(stringOfLength(21, 'B'));
-    await expect(registerPage.lastName).toHaveValue(stringOfLength(21, 'B'));
+    await registerPage.lastName.fill(overMaxLength('last-name'));
+    await expect(registerPage.lastName).toHaveValue(overMaxLength('last-name'));
   });
 
   await test.step("Type into textbox 'Postal code' (data-test postal_code)", async () => {
-    const lookup = registerPage.waitForAddressLookup({ country: 'AQ', postcode: stringOfLength(11, 'P') });
-    await registerPage.postalCode.fill(stringOfLength(11, 'P'));
+    const lookup = registerPage.waitForAddressLookup({ country: signupData.anyPostcodeCountry, postcode: overMaxLength('postal_code') });
+    await registerPage.postalCode.fill(overMaxLength('postal_code'));
     await lookup;
-    await expect(registerPage.postalCode).toHaveValue(stringOfLength(11, 'P'));
+    await expect(registerPage.postalCode).toHaveValue(overMaxLength('postal_code'));
   });
 
   await test.step("Replace the value of textbox 'Street' (data-test street)", async () => {
-    await registerPage.street.fill(stringOfLength(71, 'S'));
-    await expect(registerPage.street).toHaveValue(stringOfLength(71, 'S'));
+    await registerPage.street.fill(overMaxLength('street'));
+    await expect(registerPage.street).toHaveValue(overMaxLength('street'));
   });
 
   await test.step("Replace the value of textbox 'City' (data-test city)", async () => {
-    await registerPage.city.fill(stringOfLength(41, 'C'));
-    await expect(registerPage.city).toHaveValue(stringOfLength(41, 'C'));
+    await registerPage.city.fill(overMaxLength('city'));
+    await expect(registerPage.city).toHaveValue(overMaxLength('city'));
   });
 
   await test.step("Replace the value of textbox 'State' (data-test state)", async () => {
-    await registerPage.state.fill(stringOfLength(41, 'T'));
-    await expect(registerPage.state).toHaveValue(stringOfLength(41, 'T'));
+    await registerPage.state.fill(overMaxLength('state'));
+    await expect(registerPage.state).toHaveValue(overMaxLength('state'));
   });
 
   await test.step("Type into textbox 'Phone' (data-test phone)", async () => {
-    await registerPage.phone.fill(stringOfLength(25, '1'));
-    await expect(registerPage.phone).toHaveValue(stringOfLength(25, '1'));
+    await registerPage.phone.fill(overMaxLength('phone'));
+    await expect(registerPage.phone).toHaveValue(overMaxLength('phone'));
   });
 
   await test.step("Click button 'Register' (data-test register-submit)", async () => {
     const response = await registerPage.submitAndWaitForResponse();
     expect(response.status()).toBe(422);
     await expect(page).toHaveURL(REGISTER_URL);
-    for (const message of [
-      'The first name field must not be greater than 40 characters.',
-      'The last name field must not be greater than 20 characters.',
-      'The address.street field must not be greater than 70 characters.',
-      'The address.city field must not be greater than 40 characters.',
-      'The address.state field must not be greater than 40 characters.',
-      'The address.postal code field must not be greater than 10 characters.',
-      'The phone field must not be greater than 24 characters.',
-    ]) {
-      await expect(registerPage.registerError).toContainText(message);
+    // One message per field over its maximum (all 7 limited fields, from signup.json fieldLimits).
+    for (const field of Object.keys(signupData.fieldLimits) as LimitedField[]) {
+      await expect(registerPage.registerError).toContainText(appTexts.usersApi.register.maxLength[field]);
     }
   });
 });
 
-/** AUTH-TC-012 variants (ADR 008): letters in CSV order. */
-const TC012_VARIANTS = [
-  { key: 'a', value: '2000-13-01' },
-  { key: 'b', value: '2000-02-30' },
-  { key: 'c', value: '01-01-2000' },
-  { key: 'd', value: '2000/01/01' },
-  { key: 'e', value: 'abc' },
-] as const;
+for (const variant of cases['AUTH-TC-012'].variants) {
+  test(`AUTH-TC-012 (${variant.key}) Date of Birth in a wrong format shows the format message: ${variant.label}`, { tag: ['@regression', '@ui', '@negative'], annotation: caseMeta({ priority: 'P3' }) }, async ({ registerPage }) => {
+    const { validDob } = cases['AUTH-TC-012'];
 
-for (const variant of TC012_VARIANTS) {
-  test(`AUTH-TC-012 (${variant.key}) Date of Birth in a wrong format shows the format message: ${variant.value}`, { tag: ['@regression', '@ui', '@negative'] }, async ({ registerPage }) => {
     await test.step('Precondition: /auth/register is open', async () => {
       await registerPage.goto();
     });
@@ -496,12 +482,12 @@ for (const variant of TC012_VARIANTS) {
 
     await test.step("Click textbox 'Last name' (data-test last-name) to move focus out of Date of Birth", async () => {
       await registerPage.lastName.click();
-      await expect(registerPage.fieldError('dob')).toHaveText('Please enter a valid date in YYYY-MM-DD format.');
+      await expect(registerPage.fieldError('dob')).toHaveText(appTexts.registerPage.invalidDobFormat);
     });
 
     await test.step("Replace the value of textbox 'Date of Birth *' (data-test dob)", async () => {
-      await registerPage.dob.fill('2000-01-01');
-      await expect(registerPage.dob).toHaveValue('2000-01-01');
+      await registerPage.dob.fill(validDob);
+      await expect(registerPage.dob).toHaveValue(validDob);
     });
 
     await test.step("Click textbox 'Last name' (data-test last-name)", async () => {
@@ -512,33 +498,18 @@ for (const variant of TC012_VARIANTS) {
 }
 
 /**
- * AUTH-TC-013 variants (ADR 008): one per country, in CSV order. Antarctica has no rejected
- * value, so its steps 2 and 3 do not run (the loop over `rejected` is empty).
+ * AUTH-TC-013: one test per country, in CSV order. Antarctica (f) has no rejected value, so its
+ * steps 2 and 3 do not run (the loop over `rejected` is empty).
  */
-const TC013_VARIANTS: ReadonlyArray<{
-  key: string;
-  label: string;
-  countryLabel: string;
-  rejected: readonly string[];
-  accepted: readonly string[];
-}> = [
-  { key: 'a', label: 'US', countryLabel: 'United States of America (the)', rejected: ['1234', 'ABCDE'], accepted: ['12345', '12345-6789'] },
-  { key: 'b', label: 'NL', countryLabel: 'Netherlands (the)', rejected: ['12345', 'AB1234'], accepted: ['1234AB', '1234 AB'] },
-  { key: 'c', label: 'DE', countryLabel: 'Germany', rejected: ['1234', 'ABCDE'], accepted: ['12345'] },
-  { key: 'd', label: 'GB', countryLabel: 'United Kingdom of Great Britain and Northern Ireland (the)', rejected: ['12345'], accepted: ['SW1A 1AA'] },
-  { key: 'e', label: 'BE', countryLabel: 'Belgium', rejected: ['ABCD'], accepted: ['1000'] },
-  { key: 'f', label: 'AQ', countryLabel: 'Antarctica', rejected: [], accepted: ['X', stringOfLength(256, 'P')] },
-];
-
-for (const variant of TC013_VARIANTS) {
-  test(`AUTH-TC-013 (${variant.key}) Postal code is validated against the selected country: ${variant.label}`, { tag: ['@regression', '@ui', '@negative'] }, async ({ registerPage }) => {
+for (const variant of cases['AUTH-TC-013'].variants) {
+  test(`AUTH-TC-013 (${variant.key}) Postal code is validated against the selected country: ${variant.label}`, { tag: ['@regression', '@ui', '@negative'], annotation: caseMeta({ priority: 'P3' }) }, async ({ registerPage }) => {
     await test.step('Precondition: /auth/register is open', async () => {
       await registerPage.goto();
     });
 
     await test.step("Select an option in combobox 'Country' (data-test country)", async () => {
       await registerPage.country.selectOption({ label: variant.countryLabel });
-      await expect(registerPage.country).toHaveValue(variant.label);
+      await expect(registerPage.country).toHaveValue(variant.country);
     });
 
     for (const rejected of variant.rejected) {
@@ -549,9 +520,7 @@ for (const variant of TC013_VARIANTS) {
 
       await test.step("Click textbox 'Phone' (data-test phone) to move focus out of Postal code", async () => {
         await registerPage.phone.click();
-        await expect(registerPage.fieldError('postal_code')).toHaveText(
-          'Please enter a valid postal code for the selected country.',
-        );
+        await expect(registerPage.fieldError('postal_code')).toHaveText(appTexts.registerPage.invalidPostcode);
       });
     }
 
@@ -569,9 +538,10 @@ for (const variant of TC013_VARIANTS) {
   });
 }
 
-test('AUTH-TC-015 A server error message is replaced by the new result on the next submit', { tag: ['@regression', '@ui', '@negative'] }, async ({ page, registerPage }) => {
+test('AUTH-TC-015 A server error message is replaced by the new result on the next submit', { tag: ['@regression', '@ui', '@negative'], annotation: caseMeta({ priority: 'P4' }) }, async ({ page, registerPage }) => {
   const dateWindow = relativeDateWindow();
   test.skip(!dateWindow.safe, dateWindow.reason);
+  const messages = appTexts.usersApi.register;
 
   await test.step('Precondition: the form is filled with all fields except Date of Birth', async () => {
     await registerPage.goto();
@@ -579,36 +549,36 @@ test('AUTH-TC-015 A server error message is replaced by the new result on the ne
   });
 
   await test.step("Type into textbox 'Date of Birth *' (data-test dob)", async () => {
-    await registerPage.dob.fill(utcDateYearsAgo(10));
+    await registerPage.dob.fill(utcDateYearsAgo(cases['AUTH-TC-015'].underageYears));
     await expect(registerPage.fieldError('dob')).toBeHidden();
   });
 
   await test.step("Click button 'Register' (data-test register-submit)", async () => {
     const response = await registerPage.submitAndWaitForResponse();
     expect(response.status()).toBe(422);
-    await expect(registerPage.registerError).toHaveText('Customer must be 18 years old.');
+    await expect(registerPage.registerError).toHaveText(messages.under18);
   });
 
   await test.step("Replace the value of textbox 'Date of Birth *' (data-test dob)", async () => {
-    await registerPage.dob.fill(utcDateYearsAgo(30));
+    await registerPage.dob.fill(adultDob());
     await expect(registerPage.fieldError('dob')).toBeHidden();
   });
 
   await test.step("Replace the value of textbox 'First name' (data-test first-name)", async () => {
-    await registerPage.firstName.fill(stringOfLength(41, 'A'));
-    await expect(registerPage.firstName).toHaveValue(stringOfLength(41, 'A'));
+    await registerPage.firstName.fill(overMaxLength('first-name'));
+    await expect(registerPage.firstName).toHaveValue(overMaxLength('first-name'));
   });
 
   await test.step("Click button 'Register' (data-test register-submit)", async () => {
     const response = await registerPage.submitAndWaitForResponse();
     expect(response.status()).toBe(422);
-    await expect(registerPage.registerError).toHaveText('The first name field must not be greater than 40 characters.');
-    await expect(registerPage.registerError).not.toContainText('Customer must be 18 years old.');
+    await expect(registerPage.registerError).toHaveText(messages.maxLength['first-name']);
+    await expect(registerPage.registerError).not.toContainText(messages.under18);
     await expect(page).toHaveURL(REGISTER_URL);
   });
 });
 
-test('AUTH-TC-016 Password strength meter follows the typed value and resets when the field is cleared', { tag: ['@regression', '@ui'] }, async ({ registerPage }) => {
+test('AUTH-TC-016 Password strength meter follows the typed value and resets when the field is cleared', { tag: ['@regression', '@ui'], annotation: caseMeta({ priority: 'P4' }) }, async ({ registerPage }) => {
   let widthAfterStep1 = 0;
 
   await test.step('Precondition: /auth/register is freshly loaded', async () => {
@@ -616,7 +586,7 @@ test('AUTH-TC-016 Password strength meter follows the typed value and resets whe
   });
 
   await test.step("Type into textbox 'Password' (data-test password) one key at a time", async () => {
-    await registerPage.typePasswordKeyByKey('abc');
+    await registerPage.typePasswordKeyByKey(cases['AUTH-TC-016'].weakPassword);
     await expect.poll(() => registerPage.passwordStrengthPercent()).toBeGreaterThan(0);
     widthAfterStep1 = await registerPage.passwordStrengthPercent();
   });
@@ -639,7 +609,7 @@ test('AUTH-TC-016 Password strength meter follows the typed value and resets whe
   });
 });
 
-test('AUTH-TC-017 Password show/hide button has an accessible name and works by keyboard and all required-field labels show an asterisk', { tag: ['@regression', '@ui'] }, async ({ page, registerPage }) => {
+test('AUTH-TC-017 Password show/hide button has an accessible name and works by keyboard and all required-field labels show an asterisk', { tag: ['@regression', '@ui'], annotation: caseMeta({ priority: 'P4' }) }, async ({ page, registerPage }) => {
   await test.step('Precondition: /auth/register is open', async () => {
     await registerPage.goto();
   });
@@ -666,10 +636,11 @@ test('AUTH-TC-017 Password show/hide button has an accessible name and works by 
   });
 
   await test.step('Read the visible label of each of the 12 registration fields', async () => {
+    const marker = appTexts.registerPage.requiredLabelMarker;
     for (const field of REGISTRATION_FIELDS) {
       const label = await registerPage.labelFor(field);
       await expect(label, `label of ${field}`).toBeVisible();
-      await expect(label, `label of ${field} ends with '*'`).toHaveText(/\*\s*$/);
+      await expect(label, `label of ${field} ends with '${marker}'`).toHaveText(textEndsWith(marker));
     }
   });
 });
@@ -677,7 +648,7 @@ test('AUTH-TC-017 Password show/hide button has an accessible name and works by 
 test.describe('logged in as the demo customer', () => {
   test.use({ role: 'customer' });
 
-  test('AUTH-TC-018 Opening /auth/register while logged in redirects to the account area', { tag: ['@regression', '@ui'] }, async ({ page, registerPage, accountPage }) => {
+  test('AUTH-TC-018 Opening /auth/register while logged in redirects to the account area', { tag: ['@regression', '@ui'], annotation: caseMeta({ priority: 'P4' }) }, async ({ page, registerPage, accountPage }) => {
     await test.step('Navigate to /auth/register', async () => {
       await registerPage.goto();
       await expect(page).toHaveURL(ACCOUNT_URL);
