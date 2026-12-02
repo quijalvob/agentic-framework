@@ -1,5 +1,5 @@
 {
-  "$comment": "Static defaults for signup tests (docs/test-cases/csv/signup.csv). The passwords are fake values for throwaway accounts created by tests, never real credentials.",
+  "$comment": "The default throwaway account of the signup and login cases (docs/test-cases/csv/signup.csv, login.csv) and the unique-email format (ADR 007). The passwords are fake values for throwaway accounts created by tests, never real credentials. The country label of nlAddress comes from app-texts.json (countries). Read through utils/test-data.ts (registrationData). ADR 015.",
   "person": {
     "firstName": "Test",
     "lastName": "Customer",
@@ -7,14 +7,18 @@
   },
   "password": "Abcdef1!x",
   "otherPassword": "Zyxwvu2@q",
+  "adultAgeYears": 30,
   "nlAddress": {
     "country": "NL",
-    "countryLabel": "Netherlands (the)",
     "postalCode": "1234AB",
     "houseNumber": "42",
     "street": "Gerritsenstraat",
     "city": "Oosthuizen",
     "state": "Groningen"
+  },
+  "uniqueEmail": {
+    "localPartPrefix": "qa+",
+    "defaultDomain": "example.com"
   },
   "inStockProductName": "Combination Pliers"
 }

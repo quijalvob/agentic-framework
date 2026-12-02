@@ -6,3 +6,4 @@ export { NavMenu } from './nav-menu';
 export { ProductPage } from './product-page';
 export { ProfilePage } from './profile-page';
 export { REGISTRATION_FIELDS, RegisterPage, type RegistrationField } from './register-page';
+export { CUSTOMER_ROUTES, type CustomerRoute } from './routes';

@@ -1,0 +1,9 @@
+{
+  "$comment": "Injection payloads that the signup and login cases type or send as plain data (AUTH-TC-009, AUTH-TC-025, AUTH-TC-031). The tests never execute them; they assert the app does not either. Read through utils/test-data.ts (injection). ADR 015.",
+  "sqli": "' OR '1'='1",
+  "sqlCommentEmail": "admin'--",
+  "scriptTag": "<script>alert(1)</script>",
+  "boldTag": "<b>x</b>",
+  "imgOnerror": "<img src=x onerror=alert(1)>",
+  "imgOnerrorSrc": "x"
+}

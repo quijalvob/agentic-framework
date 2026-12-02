@@ -13,7 +13,7 @@ export function formatUtcDate(date: Date): string {
  *
  *   utcDateYearsAgo(18)     -> the 18th birthday is today
  *   utcDateYearsAgo(18, 1)  -> the 18th birthday is tomorrow
- *   utcDateYearsAgo(30)     -> a safe adult date of birth
+ *   utcDateYearsAgo(30)     -> 30 years ago (use adultDob() from utils/factories for the default adult)
  *
  * On 29 February the "years ago" day does not exist and rolls over to 1 March;
  * `relativeDateWindow()` makes tests skip that day.
@@ -23,6 +23,31 @@ export function utcDateYearsAgo(years: number, plusDays = 0, now: Date = new Dat
     Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), now.getUTCDate() + plusDays),
   );
   return formatUtcDate(date);
+}
+
+/**
+ * A date of birth as stored in a variant table (ADR 008, ADR 015): either relative to today (UTC)
+ * or a fixed date. Tables hold descriptors, never computed dates. Resolve them inside the test,
+ * after the `relativeDateWindow()` skip line, with `resolveDob()`.
+ */
+export type DobDescriptor =
+  | { readonly yearsAgo: number; readonly plusDays: number }
+  | { readonly date: string };
+
+/** The YYYY-MM-DD value of a descriptor: `utcDateYearsAgo(yearsAgo, plusDays)` or the fixed date. */
+export function resolveDob(dob: DobDescriptor, now: Date = new Date()): string {
+  return 'date' in dob ? dob.date : utcDateYearsAgo(dob.yearsAgo, dob.plusDays, now);
+}
+
+/**
+ * The CSV label of a descriptor, used in variant test titles (ADR 008):
+ * `{ yearsAgo: 18, plusDays: 1 }` -> `<today-18y+1d>`, `{ yearsAgo: 75, plusDays: 0 }` -> `<today-75y>`,
+ * `{ date: '2030-01-01' }` -> `2030-01-01`.
+ */
+export function dobLabel(dob: DobDescriptor): string {
+  if ('date' in dob) return dob.date;
+  const days = dob.plusDays === 0 ? '' : `${dob.plusDays > 0 ? '+' : ''}${dob.plusDays}d`;
+  return `<today-${dob.yearsAgo}y${days}>`;
 }
 
 export interface RunWindow {

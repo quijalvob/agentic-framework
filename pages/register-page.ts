@@ -29,6 +29,9 @@ export type RegistrationField = (typeof REGISTRATION_FIELDS)[number];
  * See docs/adr/005-locator-exceptions.md.
  */
 export class RegisterPage {
+  /** Assert with `toHaveURL(urlEndsWith(RegisterPage.path))` (utils/matchers.ts). */
+  static readonly path = '/auth/register';
+
   readonly heading: Locator;
   readonly form: Locator;
   readonly firstName: Locator;
@@ -80,7 +83,7 @@ export class RegisterPage {
   }
 
   async goto(): Promise<void> {
-    await this.page.goto('/auth/register');
+    await this.page.goto(RegisterPage.path);
   }
 
   /** The input, select or textarea of a field by its data-test value. */

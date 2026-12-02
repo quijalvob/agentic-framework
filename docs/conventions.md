@@ -96,6 +96,7 @@ Playwright picks the project from the **filename**, the same way in every folder
 - `tests/ui/`, `tests/api/` and `tests/generated/` are all at the same depth, so relative imports (`../../fixtures`) keep working after promotion. Don't add path aliases.
 - URLs, credentials and storageState paths come from `utils/env.ts` (`env`, `credentialsFor(role)`, `STORAGE_STATE`). Never read `process.env` directly in tests or page objects.
 - Helpers come from `utils/` by relative path (`../../utils/factories`, `../../utils/network`, …). The full list is in section 8.
+- Test data and expected app texts come from `../../utils/test-data` (and generated values from `../../utils/factories`), never from `test-data/*.json` directly (section 5, ADR 015).
 - Never import `allure-js-commons` or `allure-playwright` in tests. ESLint enforces this. Allure metadata comes from `caseMeta()` in `utils/allure.ts` (section 9).
 
 ## 5. Writing tests
@@ -113,13 +114,32 @@ Playwright picks the project from the **filename**, the same way in every folder
 - Use web-first assertions (`await expect(locator).toHaveText(…)`). Assert exactly the values in the Expected Result.
   - A value the page computes (such as the strength meter width) is polled: `await expect.poll(() => registerPage.passwordStrengthPercent()).toBeGreaterThan(0)`.
   - Never read `innerText()` and compare it once. The page may still be rendering.
+- **No literal test data or expected app text in specs** (ADR 015, human decision 2026-12-02). Specs contain no hard-coded input values and no expected texts. Each value exists once, in `test-data/`, and specs reach it only through `utils/`:
+
+  | What | Where it lives | How a spec gets it |
+  |---|---|---|
+  | Expected texts and values the app shows or returns (messages, labels, menu texts, country option labels, 'Unauthorized', the JWT role, …) | `test-data/app-texts.json`, grouped by producer: `usersApi`, `postcodeApi`, `registerPage`, `loginPage`, `forgotPasswordPage`, `navMenu`, `checkoutPage`, `countries`. An identical text is stored once even when several producers show it: `sharedFieldErrors` (human decision 2026-12-02) | `appTexts.…`, `countryLabel(code)`, `checkoutGreeting(name)` from `utils/test-data.ts` |
+  | The default throwaway account (person, fake passwords, adult age, NL address, unique-email format, product name) | `test-data/registration.json` | `registrationData.…`, `displayName(person)` (`utils/test-data.ts` or `utils/factories.ts`) |
+  | Injection payloads used by several features | `test-data/injection.json` | `injection.…` |
+  | Feature inputs: per-case data, variant tables, shared named values (field limits, dates) | `test-data/<feature>.json` (`signup.json`, `login.json`), per-case data under `cases["<Case ID>"]` | `signupData.cases['AUTH-TC-NNN'].…`, `loginData.…` |
+  | Generated values (emails, dates, over-long strings) | built from the data above | `uniqueEmail({ domain? })`, `adultDob()`, `resolveDob(descriptor)`, `atMaxLength(field)`, `overMaxLength(field)`, `payloadName(person)` |
+  | Patterns derived from data | - | `ofLength(value.length)`, `urlEndsWith(SomePage.path)`, `textEndsWith(suffix)` from `utils/matchers.ts` |
+  | Routes (page objects own every route, human decision 2026-12-02) | page objects (`RegisterPage.path`, `LoginPage.path`, …) and `CUSTOMER_ROUTES` in `pages/routes.ts` (customer pages, also those without a page object); data files name a route by its key | `toHaveURL(urlEndsWith(LoginPage.path))`, `somePage.goto()`, `page.goto(CUSTOMER_ROUTES.invoices)`, or the resolved `path` of a variant |
+
+  - Never import a `test-data/*.json` file in a spec. `utils/test-data.ts` checks the files at import (unknown name references, duplicate variant keys, missing messages) and returns frozen, typed data.
+  - Lengths come from the data: `toHaveValue(ofLength(registrationData.password.length))`, never `ofLength(9)` or `/^.{9}$/`.
+  - Composed expectations are built, not typed: `displayName({ firstName: injection.scriptTag, lastName: injection.boldTag })`, `checkoutGreeting(displayName(registrationData.person))`.
+  - **Not test data** (keep them in the spec): test titles and `test.step` titles (CSV Action text), shared title constants named `*_TITLE`, tags, `caseMeta` priorities, `test.use` options, HTTP methods and API paths in `waitForApiResponse`/`trackApiCalls`, API response keys (`body['address.street']`, `toHaveProperty('email')`), HTTP status codes, booleans and `null`, counts (`toHaveCount(0)`, `toHaveLength(0)`), HTML attribute names and standard values (`type` `password`/`text`, `aria-live` `assertive`), generic shape patterns (`/\S/` for "non-empty"), the app root `'/'`, and transformations that the CSV step describes (`.toUpperCase()`, one leading and one trailing space, removing the `'@'`).
+  - A value the CSV adds or changes is changed in the JSON, never in the spec. If a case needs data that has no entry yet, report "this needs a framework change". The test-architect adds the entry and, for a variant table or name reference, its resolution in `utils/test-data.ts`.
+  - ESLint (`noLiteralTestData` in `eslint.config.mjs`) flags literal values in `tests/generated/` (inputs, matchers, request bodies, form data, size helpers, data constants). It skips literals in `for … of [...]` arrays, so the reviewer checks those. After the rewritten login and signup specs are promoted, the guard is extended to `tests/ui/` and `tests/api/`.
 - **API calls behind a UI action** (ADR 006). Create the wait before the action and await it after:
   ```ts
   const response = await registerPage.submitAndWaitForResponse();        // or loginPage.…, productPage.addToCart()
   expect(response.status()).toBe(422);
 
-  const lookup = registerPage.waitForAddressLookup({ country: 'NL', postcode: '1234AB', house_number: '42' });
-  await registerPage.houseNumber.fill('42');
+  const nl = registrationData.nlAddress;
+  const lookup = registerPage.waitForAddressLookup({ country: nl.country, postcode: nl.postalCode, house_number: nl.houseNumber });
+  await registerPage.houseNumber.fill(nl.houseNumber);
   expect((await lookup).status()).toBe(200);
 
   const call = waitForApiResponse(page, 'GET', '/users/me');             // any other call: utils/network.ts
@@ -132,7 +152,7 @@ Playwright picks the project from the **filename**, the same way in every folder
   const login = await loginPage.submitAndWaitForResponse();
   expect(login.status()).toBe(200);                                       // the Expected Result: asserted without a filter
   await profileLoaded;
-  await expect(navMenu.userMenuButton).toHaveText('Test Customer');
+  await expect(navMenu.userMenuButton).toHaveText(displayName(registrationData.person));
   ```
   - Use `status` only to wait for a state, never on the call whose status is the Expected Result. A wrong status would then become a timeout.
   - `status` also accepts a list (`[200, 204]`). Without `status`, the first match of any status resolves the wait.
@@ -140,7 +160,7 @@ Playwright picks the project from the **filename**, the same way in every folder
   ```ts
   const registerCalls = trackApiCalls(page, 'POST', '/users/register');
   await registerPage.submitButton.click();
-  await expect(registerPage.fieldError('first-name')).toHaveText('First name is required'); // visible outcome first
+  await expect(registerPage.fieldError('first-name')).toHaveText(appTexts.registerPage.required['first-name']); // visible outcome first
   expect(registerCalls.requests).toHaveLength(0);
   ```
 - **Postcode lookup:** before typing Street, City or State on the registration form, let the lookup settle (`waitForAddressLookup()`, or `fillForm()`, which does it for you). Otherwise the lookup overwrites the typed values.
@@ -177,8 +197,9 @@ Playwright picks the project from the **filename**, the same way in every folder
   - Every variant test runs all of the case's steps (or the group's steps) with that variant's data, in `test.step`s with the CSV action text, using hard `expect`.
     - If a variant holds several values (AUTH-TC-013), repeat the steps for each value.
     - Leave out steps that the Notes exclude, such as AUTH-TC-013 (f) steps 2 and 3. Don't use `test.skip` for them.
-  - No `test.describe` per case. Generate the tests with `for (const variant of VARIANTS) test(...)` over a module-level array of descriptors (key, label, inputs such as `{ years: 75, plusDays: 0 }`).
-    - The array never holds computed dates or emails. Compute those inside the test, after the `relativeDateWindow()` skip line.
+  - No `test.describe` per case. Generate the tests with `for (const variant of …variants) test(...)` over the case's resolved table from `utils/test-data.ts` (ADR 015), for example `signupData.cases['AUTH-TC-005'].variants` or `loginData.cases['AUTH-TC-033'].rejected`. Don't declare variant arrays in the spec.
+    - Each entry has `key`, `label` (derived from the data, the ADR 008 label) and its inputs, such as `dob: { yearsAgo: 75, plusDays: 0 }`.
+    - The tables never hold computed dates or emails. Compute those inside the test, after the `relativeDateWindow()` skip line: `resolveDob(variant.dob)`, `uniqueEmail({ domain: variant.domain })`.
     - This gives each variant its own `uniqueEmail()`: one account per variant iteration.
   - Review findings about one variant cite its key (`AUTH-TC-005 (b)`). Findings about the whole case cite the bare ID.
 - **Expected product bugs:** a test that fails because of a suspected product bug stays failing. Don't add `test.fail()`, `expect.soft`, skips, retries or looser matchers to make it pass. The engineer records the failure in the CSV.
@@ -216,7 +237,7 @@ Playwright picks the project from the **filename**, the same way in every folder
   - printing secret environment variables
   - writing any password or token from `.env`, or any real-looking credential, into a file or command
 
-  In test cases and reports, describe credentials ("valid admin password from `.env`"). Never quote them. Fake values for negative tests (such as `wrongpass1`) are fine.
+  In test cases and reports, describe credentials ("valid admin password from `.env`"). Never quote them. Fake values for negative tests (such as `wrongpass1`) are fine; they live in `test-data/` (ADR 015).
 - Never change a shared demo account's password, email or profile, from tests or while exploring with the browser.
 
 ## 7a. Playwright browser for agents (MCP)
@@ -280,6 +301,7 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 ### Page objects (`pages/`)
 
 - `RegisterPage`
+  - `RegisterPage.path` (`'/auth/register'`)
   - locators: `heading`, `form`, `firstName`, `lastName`, `dob`, `country`, `postalCode`, `houseNumber`, `street`, `city`, `state`, `phone`, `email`, `password`, `passwordToggle`, `passwordStrengthFill`, `submitButton`, `registerError`
   - field access: `field(name)`, `fieldError(name)` (`<name>-error`), `await labelFor(name)` (the `<label for>` of the input). `name` is a data-test value from `REGISTRATION_FIELDS` (`'first-name'`, …, `'password'`).
   - actions: `goto()`, `fillForm(data)`, `waitForAddressLookup(query?)`, `submitAndWaitForResponse()`, `typePasswordKeyByKey(v)`, `clearPasswordWithKeyboard()`, `passwordStrengthPercent()`
@@ -289,8 +311,9 @@ Use these. Don't write new framework patterns in a spec. If something is missing
   - locators: `heading`, `form` (`login-form`), `email`, `password`, `passwordToggle` (the eye button; no accessible name today, ADR 005), `submitButton`, `emailError`, `passwordError`, `loginError` (aria-live assertive), `registerLink`, `forgotPasswordLink`, `googleSignInButton`
   - actions: `goto()`, `fillCredentials(email, password)`, `submitAndWaitForResponse()`, `openGoogleSignIn()` (returns `{ popup, socialLoginUrl, socialLoginStatus, redirectUrl }`; nothing reaches Google, ADR 013)
 - `ForgotPasswordPage`: `ForgotPasswordPage.path` (`'/auth/forgot-password'`), `heading`, `email`, `submitButton` (`forgot-password-submit`, value 'Set New Password'), `goto()`. Never submitted.
-- `AccountPage`: `AccountPage.path` (`'/account'`), `heading`, `goto()`
-- `ProfilePage`: `ProfilePage.path` (`'/account/profile'`), `heading` ('Profile'), `firstName` (`first-name`), `goto()`
+- `AccountPage`: `AccountPage.path` (`'/account'`, from `CUSTOMER_ROUTES.account`), `heading`, `goto()`
+- `ProfilePage`: `ProfilePage.path` (`'/account/profile'`, from `CUSTOMER_ROUTES.profile`), `heading` ('Profile'), `firstName` (`first-name`), `goto()`
+- `CUSTOMER_ROUTES` (`pages/routes.ts`, exported from `pages/index.ts`): `account`, `profile`, `invoices`, `favorites`, `messages`; type `CustomerRoute`. The single source of the customer-area paths (ADR 015, human decision 2026-12-02); `test-data/login.json` names these keys.
 - `NavMenu`: `userMenuButton` (`nav-menu`), `signInLink`, `myAccountLink`, `myFavoritesLink`, `myProfileLink`, `myInvoicesLink`, `myMessagesLink`, `signOutLink` (the user-menu links are `nav-my-*` / `nav-sign-out`, visible after clicking `userMenuButton`), `cartLink`, `cartQuantity`, `markupInUserMenu` (`<b>`/`<script>` inside `nav-menu`)
 - `ProductPage`: `name`, `addToCartButton`, `goto(id)`, `addToCart()` (returns the `POST /carts/{id}` response)
 - `CheckoutPage`: `proceedFromCart` (`proceed-1`), `proceedFromSignIn` (`proceed-2`), `proceedFromBilling` (`proceed-3`), `signedInGreeting`, `billingHeading`, `goto()`, `imagesWithSrc(src)`
@@ -312,8 +335,10 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 
 | File | Exports |
 |---|---|
-| `factories.ts` | `uniqueEmail()`, `buildRegisterPayload(overrides)`, `buildRegistrationForm(overrides)` (an `undefined` override leaves the field empty), `stringOfLength(n, char)`, `registrationData` (from `test-data/registration.json`) |
-| `dates.ts` | `utcDateYearsAgo(years, plusDays?)`, `relativeDateWindow()`, `formatUtcDate(date)` |
+| `test-data.ts` | Typed, frozen access to `test-data/*.json` (ADR 015): `appTexts`, `injection`, `registrationData`, `signupData`, `loginData`; `displayName(person)`, `checkoutGreeting(name)`, `countryLabel(code)`, `uniqueEmailLabel(domain?)`, `stringOfLength(n, char)`; types `PersonName`, `LimitedField`, variant types (`DobRejectedVariant`, `DobAcceptedVariant`, `DobFormatVariant`, `PostcodeVariant`, `RouteVariant`, `PasswordVariant`, `EmailVariant`, `EmailDomainVariant`) |
+| `factories.ts` | `uniqueEmail({ domain? })` (default `example.com`), `adultDob()`, `atMaxLength(field)`, `overMaxLength(field)`, `payloadName(person)`, `buildRegisterPayload(overrides)`, `buildRegistrationForm(overrides)` (an `undefined` override leaves the field empty); re-exports `registrationData` and `stringOfLength` |
+| `dates.ts` | `utcDateYearsAgo(years, plusDays?)`, `relativeDateWindow()`, `formatUtcDate(date)`, `DobDescriptor`, `resolveDob(descriptor)`, `dobLabel(descriptor)` |
+| `matchers.ts` | `ofLength(n)` (any value of exactly n characters), `urlEndsWith(path)`, `textEndsWith(suffix)` (ADR 015) |
 | `network.ts` | `waitForApiResponse(page, method, path, { query?, status? }?)` (`status`: number or list; only for state waits), `trackApiCalls(page, method, path)` |
 | `dialogs.ts` | `recordDialogs(page)` |
 | `session.ts` | `loginWithToken(page, token)` (planted once per tab), `storeAuthToken(page, token)`, `readAuthToken(page)` (poll it), `waitForTokenExpiry(token, { marginSeconds? })`, `TOKEN_EXPIRY_TEST_TIMEOUT_MS`, `AUTH_TOKEN_KEY` (ADR 012) |
@@ -322,8 +347,22 @@ Use these. Don't write new framework patterns in a spec. If something is missing
 
 `utils/allure-reporting.ts` (reporter options and the globalSetup that clears `allure/results/`) and `utils/allure-run-reporter.ts` (the after-run steps, section 9: it runs `tools/allure-reports.mjs`, then `tools/locator-triage.mjs`) are used only by `playwright.config.ts`. Specs never import them.
 
-### Test data and accounts (ADR 007)
+### Test data and accounts (ADR 007, ADR 015)
 
+- Data files (`test-data/`), read only through `utils/test-data.ts` (section 5, "No literal test data"):
+
+  | File | Contents | Export |
+  |---|---|---|
+  | `registration.json` | default person, fake passwords (`password`, `otherPassword`), `adultAgeYears`, `nlAddress`, `uniqueEmail` format, `inStockProductName` | `registrationData` (`nlAddress.countryLabel` is added from `app-texts.json`) |
+  | `app-texts.json` | expected texts and values, grouped by producer; `sharedFieldErrors` holds texts that several producers show identically (today the register and login pages' `email`/`password` required messages) | `appTexts` (`sharedFieldErrors` is not exported: its texts appear in `appTexts.registerPage.required` and `appTexts.loginPage.required`) |
+  | `injection.json` | `sqli`, `sqlCommentEmail`, `scriptTag`, `boldTag`, `imgOnerror`, `imgOnerrorSrc` | `injection` |
+  | `signup.json` | `fieldLimits` (`{ max, fill }` per registration field), `anyPostcodeCountry` (`AQ`), `dobs` (named fixed dates), `cases` (AUTH-TC-002, 003, 004, 005, 006, 008, 012, 013, 014, 015, 016) | `signupData` |
+  | `login.json` | `wrongPassword`, `tokenLifetimeSeconds`, `googleOAuth`, `cases` (AUTH-TC-024, 027, 032, 033, 036; routes as `CUSTOMER_ROUTES` keys) | `loginData` |
+
+  - A value used by more than one case is defined once, in a named section, and the cases refer to it by name (`"error": "under18"`, `"route": "invoices"`, `"dob": "monthOutOfRange"`). `utils/test-data.ts` resolves the names (route keys from `CUSTOMER_ROUTES` in `pages/routes.ts`), and an unknown name fails at import.
+  - **One value per meaning** (human decision 2026-12-02): equal values with different meanings stay separate (e.g. `nl.postalCode` and the accepted NL postcode of AUTH-TC-013). **Identical app texts are stored once**, whichever page or API shows them (`sharedFieldErrors`); `utils/test-data.ts` fails at import if `app-texts.json` stores a text twice.
+  - Each file starts with a `$comment` that says what it holds and that its passwords are fake. Never put `.env` credentials or real-looking credentials in `test-data/`.
+  - Only the test-architect edits `test-data/` and `utils/test-data.ts`. Values must match the CSV (the source of truth).
 - Throwaway accounts: one `uniqueEmail()` per account to create, one per variant iteration. They use the fake password `registrationData.password` (`Abcdef1!x`), never `.env` credentials.
 - Tests that change an account's auth state create their own throwaway account (ADR 012). That covers locking it with failed logins (AUTH-TC-019, 020), logging a token out, refreshing it, or waiting for it to expire. Never use the `.env` demo accounts or a `role` login for this. A locked or invalidated demo account breaks every other test.
 - **Daily data reset (scheduling rule only):** don't schedule runs that create accounts or use saved logins around the daily data reset at about 06:00 UTC. It deletes accounts and invalidates tokens. The human decided on 2026-11-19 that there is **no code guard or skip** for this window. Don't add one in specs. If a run near the reset fails with vanished accounts or rejected tokens, rerun it later.

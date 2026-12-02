@@ -1,0 +1,50 @@
+{
+  "$comment": "Inputs and expected values of the login cases (docs/test-cases/csv/login.csv) that the default account in registration.json does not cover. Fake values only: wrongPassword and the variant passwords are invented for negative tests, never real credentials. Variant tables follow ADR 008 (keys are the CSV letters, labels are derived by utils/test-data.ts). Routes are named by their key in CUSTOMER_ROUTES (pages/routes.ts), because page objects own every route (human decision 2026-12-02); utils/test-data.ts resolves the keys. Read through utils/test-data.ts (loginData). ADR 015.",
+  "wrongPassword": "wrongpass1",
+  "tokenLifetimeSeconds": 300,
+  "googleOAuth": {
+    "host": "accounts.google.com",
+    "callbackPath": "/auth/cb/google/",
+    "responseType": "code",
+    "scopes": ["openid", "profile", "email"]
+  },
+  "cases": {
+    "AUTH-TC-024": {
+      "variants": [
+        { "key": "a", "route": "account" },
+        { "key": "b", "route": "profile" },
+        { "key": "c", "route": "invoices" },
+        { "key": "d", "route": "favorites" },
+        { "key": "e", "route": "messages" }
+      ]
+    },
+    "AUTH-TC-027": {
+      "malformedToken": "not-a-jwt"
+    },
+    "AUTH-TC-032": {
+      "rejected": [
+        { "key": "a", "password": "a" },
+        { "key": "b", "password": "ab" }
+      ],
+      "accepted": [
+        { "key": "c", "password": "abc" }
+      ]
+    },
+    "AUTH-TC-033": {
+      "rejected": [
+        { "key": "a", "email": "plainaddress" },
+        { "key": "b", "email": "@example.com" },
+        { "key": "c", "email": "user@" },
+        { "key": "d", "email": "user@@example.com" },
+        { "key": "e", "email": "a b@example.com" }
+      ],
+      "accepted": [
+        { "key": "f", "domain": "b" },
+        { "key": "g", "domain": "b.c" }
+      ]
+    },
+    "AUTH-TC-036": {
+      "protectedRoute": "invoices"
+    }
+  }
+}

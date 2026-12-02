@@ -1,0 +1,88 @@
+{
+  "$comment": "Inputs of the signup cases (docs/test-cases/csv/signup.csv) that the default account in registration.json does not cover. Fake values only, never real credentials. Variant tables follow ADR 008: keys are the CSV letters; labels are derived by utils/test-data.ts; relative dates are descriptors ({yearsAgo, plusDays}), resolved inside the test. A value used by more than one case is defined once (fieldLimits, dobs) and referenced by name; utils/test-data.ts resolves the names and fails on an unknown one. Read through utils/test-data.ts (signupData). ADR 015.",
+  "fieldLimits": {
+    "first-name": { "max": 40, "fill": "A" },
+    "last-name": { "max": 20, "fill": "B" },
+    "postal_code": { "max": 10, "fill": "P" },
+    "street": { "max": 70, "fill": "S" },
+    "city": { "max": 40, "fill": "C" },
+    "state": { "max": 40, "fill": "T" },
+    "phone": { "max": 24, "fill": "1" }
+  },
+  "anyPostcodeCountry": "AQ",
+  "dobs": {
+    "monthOutOfRange": "2000-13-01",
+    "dayOutOfRange": "2000-02-30",
+    "dayMonthYear": "01-01-2000",
+    "slashSeparated": "2000/01/01",
+    "notADate": "abc",
+    "valid": "2000-01-01",
+    "future": "2030-01-01"
+  },
+  "cases": {
+    "AUTH-TC-002": {
+      "accountA": { "firstName": "Original", "lastName": "Owner" },
+      "secondAttempt": { "firstName": "Second", "lastName": "Attempt" }
+    },
+    "AUTH-TC-003": {
+      "name": { "firstName": "Mass", "lastName": "Assign" },
+      "privilegedFields": {
+        "role": "admin",
+        "id": "01aaaaaaaaaaaaaaaaaaaaaaaa",
+        "enabled": false,
+        "totp_enabled": true,
+        "provider": "google"
+      }
+    },
+    "AUTH-TC-004": {
+      "name": { "firstName": "Dup", "lastName": "Check" }
+    },
+    "AUTH-TC-005": {
+      "variants": [
+        { "key": "a", "dob": { "yearsAgo": 18, "plusDays": 1 }, "error": "under18" },
+        { "key": "b", "dob": { "yearsAgo": 75, "plusDays": 0 }, "error": "over75" },
+        { "key": "c", "dob": { "date": "future" }, "error": "under18" }
+      ]
+    },
+    "AUTH-TC-006": {
+      "variants": [
+        { "key": "a", "dob": { "yearsAgo": 18, "plusDays": 0 } },
+        { "key": "b", "dob": { "yearsAgo": 75, "plusDays": 1 } }
+      ]
+    },
+    "AUTH-TC-008": {
+      "invalidDob": "monthOutOfRange"
+    },
+    "AUTH-TC-012": {
+      "variants": [
+        { "key": "a", "dob": "monthOutOfRange" },
+        { "key": "b", "dob": "dayOutOfRange" },
+        { "key": "c", "dob": "dayMonthYear" },
+        { "key": "d", "dob": "slashSeparated" },
+        { "key": "e", "dob": "notADate" }
+      ],
+      "validDob": "valid"
+    },
+    "AUTH-TC-013": {
+      "variants": [
+        { "key": "a", "country": "US", "rejected": ["1234", "ABCDE"], "accepted": ["12345", "12345-6789"] },
+        { "key": "b", "country": "NL", "rejected": ["12345", "AB1234"], "accepted": ["1234AB", "1234 AB"] },
+        { "key": "c", "country": "DE", "rejected": ["1234", "ABCDE"], "accepted": ["12345"] },
+        { "key": "d", "country": "GB", "rejected": ["12345"], "accepted": ["SW1A 1AA"] },
+        { "key": "e", "country": "BE", "rejected": ["ABCD"], "accepted": ["1000"] },
+        { "key": "f", "country": "AQ", "rejected": [], "accepted": ["X", { "fill": "P", "length": 256 }] }
+      ]
+    },
+    "AUTH-TC-014": {
+      "houseNumberAtMax": "1234567890",
+      "houseNumberOverMax": "12345678901",
+      "invalidPostcode": "ABCDE"
+    },
+    "AUTH-TC-015": {
+      "underageYears": 10
+    },
+    "AUTH-TC-016": {
+      "weakPassword": "abc"
+    }
+  }
+}

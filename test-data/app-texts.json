@@ -1,0 +1,92 @@
+{
+  "$comment": "Expected texts and values the Toolshop app shows or returns, copied exactly from docs/test-cases/csv/signup.csv and login.csv (the CSV wins if they differ). Grouped by where the app produces them (API, page, component), not by feature, so a text that several features assert exists once. A text that several producers show identically is stored once, in sharedFieldErrors (human decision 2026-12-02); utils/test-data.ts adds it to each producer's group, and an identical text stored twice fails at import. Read it through utils/test-data.ts (appTexts), never by importing this file in a spec. ADR 015.",
+  "usersApi": {
+    "unauthorized": "Unauthorized",
+    "forbidden": "Forbidden",
+    "invalidLoginRequest": "Invalid login request",
+    "accountLocked": "Account locked, too many failed attempts. Please contact the administrator.",
+    "loggedOut": "Successfully logged out",
+    "tokenNotValid": "Token is not valid",
+    "customerRole": "user",
+    "register": {
+      "duplicateEmail": "A customer with this email address already exists.",
+      "under18": "Customer must be 18 years old.",
+      "over75": "Customer must be younger than 75 years old.",
+      "required": {
+        "first_name": "The first name field is required.",
+        "last_name": "The last name field is required.",
+        "email": "The email field is required.",
+        "password": "The password field is required."
+      },
+      "dobInvalidDate": "The dob field must be a valid date.",
+      "dobInvalidFormat": "The dob field must match the format Y-m-d.",
+      "maxLength": {
+        "first-name": "The first name field must not be greater than 40 characters.",
+        "last-name": "The last name field must not be greater than 20 characters.",
+        "postal_code": "The address.postal code field must not be greater than 10 characters.",
+        "street": "The address.street field must not be greater than 70 characters.",
+        "city": "The address.city field must not be greater than 40 characters.",
+        "state": "The address.state field must not be greater than 40 characters.",
+        "phone": "The phone field must not be greater than 24 characters."
+      }
+    }
+  },
+  "postcodeApi": {
+    "houseNumberTooLong": "The house number field must not be greater than 10 characters.",
+    "invalidPostcodeFormat": "The postal code format is not valid for the selected country."
+  },
+  "sharedFieldErrors": {
+    "$comment": "Field messages that the register page and the login page show with identical text. Exposed as appTexts.registerPage.required.<field> and appTexts.loginPage.required.<field>.",
+    "required": {
+      "email": "Email is required",
+      "password": "Password is required"
+    }
+  },
+  "registerPage": {
+    "required": {
+      "first-name": "First name is required",
+      "last-name": "Last name is required",
+      "dob": "Date of Birth is required",
+      "country": "Country is required",
+      "postal_code": "Postcode is required",
+      "house_number": "House number is required",
+      "street": "Street is required",
+      "city": "City is required",
+      "state": "State is required",
+      "phone": "Phone is required."
+    },
+    "invalidDobFormat": "Please enter a valid date in YYYY-MM-DD format.",
+    "invalidPostcode": "Please enter a valid postal code for the selected country.",
+    "requiredLabelMarker": "*"
+  },
+  "loginPage": {
+    "invalidEmailFormat": "Email format is invalid",
+    "passwordLengthInvalid": "Password length is invalid",
+    "invalidCredentials": "Invalid email or password"
+  },
+  "forgotPasswordPage": {
+    "submitValue": "Set New Password"
+  },
+  "navMenu": {
+    "signIn": "Sign in",
+    "userMenu": {
+      "myAccount": "My account",
+      "myFavorites": "My favorites",
+      "myProfile": "My profile",
+      "myInvoices": "My invoices",
+      "myMessages": "My messages",
+      "signOut": "Sign out"
+    }
+  },
+  "checkoutPage": {
+    "signedInGreeting": "Hello {name}, you are already logged in. You can proceed to checkout."
+  },
+  "countries": {
+    "US": "United States of America (the)",
+    "NL": "Netherlands (the)",
+    "DE": "Germany",
+    "GB": "United Kingdom of Great Britain and Northern Ireland (the)",
+    "BE": "Belgium",
+    "AQ": "Antarctica"
+  }
+}
